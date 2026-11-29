@@ -2,7 +2,7 @@
 大家好！我哋嘅 Touchless Kitchen Interface（免觸控廚房介面）prototype 做好咗 3 個 design variant（設計版本），用同一套 recipe、voice command（語音指令）同 hand gesture（手勢）邏輯，只係 layout（版面）同 navigation（導航）唔同。想大家試完投票。
 
 【點樣開】唔使下載、唔使裝嘢，直接撳連結：
-【連結】<GITHUB_PAGES_URL>
+【連結】https://jowilksasella.github.io/cs3483-touchless-kitchen/
 1. 用電腦版 Chrome 開 → 揀 Variant 1 / 2 / 3（介面預設中文，右上角或底部可轉 EN）
 2. Chrome 問 camera 同 mic 權限 → 按 Allow，再 click 一下畫面開始
 3. 語音指令要講英文（畫面「說」旁邊有指令同中文解釋），例如 "Open fried rice"、"Next step"
