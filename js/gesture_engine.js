@@ -4,8 +4,12 @@
 // skeleton; ml5.handPose produces keypoints which are fed to the pure
 // gesture_core, whose events are forwarded to onEvent. Course pattern
 // (CS3483 Handpose.pdf p.2–5): handPose = ml5.handPose(options);
-// handPose.detectStart(video, gotResults). Here options = {flipped:true, maxHands:1}
-// and the capture is createCapture(VIDEO, {flipped:true}) so the user sees a mirror.
+// handPose.detectStart(video, gotResults). Here options = {flipped:false, maxHands:1}
+// on a raw createCapture(VIDEO, {flipped:false}). Mirroring is done ONCE, explicitly and
+// under our control: the PiP is drawn with translate+scale(-1,1), and gesture_core gets
+// mirrorInput:true (x -> 1 - x). Relying on p5's and ml5's own `flipped` options flipped
+// the view twice on a real webcam (user-reported 2026-11-29: right hand shown on the left,
+// moving the hand left fired "previous"), so neither library flips anything any more.
 //
 // Library loading order (only if window.p5 / window.ml5 are not already present):
 //   1. local  vendor/p5.min.js (p5 1.11.13), vendor/ml5.min.js (ml5 1.4.0)
@@ -96,7 +100,8 @@ const withTimeout = (promise, ms, label) => Promise.race([
 export async function createGestureEngine({ container, onEvent, onStatus, opts = {} } = {}) {
   const W = opts.width ?? 240;
   const H = opts.height ?? 180;
-  const core = createGestureCore(opts.core ?? {});
+  // Raw (un-mirrored) keypoints in; the core mirrors them so motion matches a mirror view.
+  const core = createGestureCore({ mirrorInput: true, ...(opts.core ?? {}) });
   let status = 'stopped';
   let message = '';
   let debug = Boolean(opts.debug);
@@ -166,7 +171,12 @@ export async function createGestureEngine({ container, onEvent, onStatus, opts =
     p.draw = () => {
       p.background(34);
       const ready = video && video.loadedmetadata;
-      if (ready) p.image(video, 0, 0, W, H); // p5 honours capture.flipped -> mirrored
+      // Mirror the raw video AND the raw keypoints together (selfie view): the user's
+      // right hand appears on the right, and moving it left moves it left on screen.
+      p.push();
+      p.translate(W, 0);
+      p.scale(-1, 1);
+      if (ready) p.image(video, 0, 0, W, H);
       const { w, h } = videoSize();
       const sx = W / w;
       const sy = H / h;
@@ -182,6 +192,7 @@ export async function createGestureEngine({ container, onEvent, onStatus, opts =
           p.circle(k[j].x * sx, k[j].y * sy, j === 8 ? 9 : 5);
         }
       }
+      p.pop();
       // status strip
       p.noStroke();
       p.fill(0, 160);
@@ -210,7 +221,7 @@ export async function createGestureEngine({ container, onEvent, onStatus, opts =
    * is not. Both are awaited here so detectStart() never runs on an unloaded model.
    */
   async function loadModel() {
-    const m = window.ml5.handPose({ flipped: true, maxHands: 1 });
+    const m = window.ml5.handPose({ flipped: false, maxHands: 1 });
     if (m && typeof m.then === 'function') return m;
     if (m?.ready) await m.ready;
     return m;
@@ -281,7 +292,7 @@ export async function createGestureEngine({ container, onEvent, onStatus, opts =
       p5inst = new window.p5(sketch, container);
       await new Promise((resolve, reject) => {
         const t = setTimeout(() => reject(new Error('camera stream timed out')), 15000);
-        video = p5inst.createCapture(p5inst.VIDEO, { flipped: true }, () => { clearTimeout(t); resolve(); });
+        video = p5inst.createCapture(p5inst.VIDEO, { flipped: false }, () => { clearTimeout(t); resolve(); });
         video.hide();
       });
     } catch (e) {
