@@ -318,6 +318,20 @@ body.clean .stage { padding-bottom: 16px; }
 .vp { flex: 1; display: grid; place-items: center; text-align: center; color: var(--sub); padding: 40px; }
 .vp h1 { color: var(--ink); font-size: 30px; margin: 0 0 10px; }
 
+/* ------------------------------------------------------------ step text: honour the chosen size, scroll instead of shrink */
+.step-scroll { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.has-overflow .step-scroll { scrollbar-width: auto; scrollbar-color: var(--accent) var(--fill); }
+.step-more {
+  position: absolute; z-index: 3; right: 22px; bottom: 12px;
+  display: none; align-items: center; gap: 6px;
+  padding: 5px 12px; border-radius: 14px;
+  background: var(--dark); color: var(--white);
+  font-size: 14px; font-weight: 600; pointer-events: none;
+}
+.step-more .ico { width: 16px; height: 16px; transform: rotate(90deg); }
+.has-more .step-more { display: inline-flex; }
+.has-more .step-scroll { -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent); mask-image: linear-gradient(to bottom, #000 78%, transparent); }
+
 /* ------------------------------------------------------------ clean screenshot mode */
 body.clean .dev-console,
 body.clean .switcher,

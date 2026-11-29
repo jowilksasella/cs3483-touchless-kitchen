@@ -155,7 +155,7 @@
 
 .v1-stage { position: relative; flex: 1; min-height: 0; display: flex; justify-content: center; }
 .v1-step-card {
-  --fit: 1;
+  position: relative;
   width: 94%;
   min-height: 0;
   display: flex; flex-direction: column; gap: 10px;
@@ -164,11 +164,12 @@
   background: var(--white);
 }
 .v1-step-label { flex: none; font-size: calc(var(--v1-fs) * 1.05); font-weight: 700; color: var(--sub); letter-spacing: .08em; }
-.v1-step-body { flex: 1; min-height: 0; overflow: hidden; display: flex; align-items: center; }
+.v1-step-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-right: 6px; }
 .v1-step-text {
   width: 100%;
+  margin: auto 0; /* centred when short, top-anchored (never clipped) when it scrolls */
   text-align: left;
-  font-size: calc(var(--v1-step) * var(--font-scale, 1) * var(--fit, 1));
+  font-size: calc(var(--v1-step) * var(--font-scale, 1));
   font-weight: 700;
   line-height: 1.22;
   color: var(--ink);
@@ -210,11 +211,11 @@
 .v1-font { min-width: 76px; font-weight: 700; }
 .v1-font-pct { min-width: 3.2em; text-align: center; color: var(--sub); font-variant-numeric: tabular-nums; font-size: 15px; }
 
-/* modeless ingredients drawer: sits left of the step card, which narrows so no step text is hidden */
-.v1-stage.has-drawer .v1-step-card { width: auto; flex: 1; margin-left: calc(min(360px, 38%) + 16px); }
+/* modeless ingredients drawer: sits left of the step card, which narrows; the chosen text size is kept and the step body scrolls */
+.v1-stage.has-drawer .v1-step-card { width: auto; flex: 1; margin-left: calc(min(330px, 35%) + 16px); }
 .v1-drawer {
   left: 0; top: 0; bottom: 0;
-  width: min(360px, 38%);
+  width: min(330px, 35%);
   padding: 16px 20px;
   gap: 8px;
 }
@@ -241,3 +242,11 @@
 .v1-closure p { color: var(--sub); font-size: calc(var(--v1-fs) * 1.2); }
 .v1-closure-actions { display: flex; gap: 16px; margin-top: 12px; flex-wrap: wrap; justify-content: center; }
 .v1-closure-actions .btn { min-height: 64px; padding: 0 28px; }
+
+/* V2 fix: chosen text size is honoured (no auto-shrink). With the drawer open the
+   drawer already highlights this step's ingredients, so the card drops its tag row
+   to give the step text the height; anything longer scrolls with a visible cue. */
+.v1 .step-more { top: clamp(16px, 2.6vh, 30px); right: clamp(26px, 3.2vw, 52px); bottom: auto; }
+.v1-stage.has-drawer .v1-step-ings { display: none; }
+.v1-stage.has-drawer .v1-step-foot { justify-content: flex-end; }
+.v1-stage.has-drawer .v1-step-foot:not(:has(.v1-timer-chip)) { display: none; }

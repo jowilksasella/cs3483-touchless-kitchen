@@ -19,11 +19,13 @@ import { createPointer } from './pointer.js';
 import { baseHelpers, icon, esc } from './ui_helpers.js';
 import { initDemoControls } from './demo_controls.js';
 
-/** Variant registry — Sub-Agent #4 flips `ready` and fills css/view for 2 & 3. */
+/** Variant registry. All three stylesheets are linked in app.html (each is
+ *  scoped under .vN / body.variant-N), so switching is instant and in place:
+ *  the store, timers and TTS keep running; only the view module is swapped. */
 export const VARIANTS = {
-  1: { n: 1, name: 'Swiss Kitchen Minimal', short: 'Swiss Minimal', css: 'css/variant-1-v3.css', view: './views/variant1_view.js', ready: true },
-  2: { n: 2, name: 'Variant 2', short: 'Variant 2', css: null, view: './views/placeholder_view.js', ready: false },
-  3: { n: 3, name: 'Variant 3', short: 'Variant 3', css: null, view: './views/placeholder_view.js', ready: false },
+  1: { n: 1, name: 'Swiss Kitchen Minimal', short: 'Swiss Minimal', view: './views/variant1_view.js' },
+  2: { n: 2, name: 'Culinary Editorial Flow', short: 'Editorial Flow', view: './views/variant2_view.js' },
+  3: { n: 3, name: 'High-Contrast Accessibility Studio', short: 'Accessibility Studio', view: './views/variant3_view.js' },
 };
 
 const SAVED_KEY = 'touchlessKitchen.saved.v1';
@@ -37,7 +39,6 @@ const screenEl = $('screen');
 const viewRoot = $('view-root');
 const edgeEl = $('edge');
 const toastEl = $('toast');
-const cssLink = $('variant-css');
 const chips = { camera: $('chip-camera'), mic: $('chip-mic'), heard: $('chip-heard'), tts: $('chip-tts') };
 
 // ------------------------------------------------------------------ persistence
@@ -209,6 +210,7 @@ function setHeard(text, interim) {
   appStatus.heard = text;
   appStatus.heardInterim = interim;
   updateChips();
+  rerender(); // views that show "last heard" patch it in place (no full re-render)
 }
 
 // ------------------------------------------------------------------ pointer (hand cursor)
@@ -249,6 +251,7 @@ function activateTarget(el, source) {
   let args = {};
   try { args = el.dataset.args ? JSON.parse(el.dataset.args) : {}; } catch { args = {}; }
   if (type.startsWith('app:')) return appCommand(type.slice(4), args);
+  if (type.startsWith('ui:')) return null; // view-local UI (e.g. V2 prep checklist), handled by the view itself
   return dispatch({ type, ...args }, source);
 }
 
@@ -264,7 +267,25 @@ function appCommand(cmd, args) {
   switch (cmd) {
     case 'mic': toggleVoice(); break;
     case 'variant': switchVariant(args.n); break;
+    case 'step': goToStep(args.index, pointer.activeSource ?? 'touch'); break;
     default: note('app', `unknown app command ${cmd}`);
+  }
+}
+
+/** Jump to a step (V2 segmented progress bar) with the reducer's own NEXT/PREV
+ *  actions, so every boundary rule and the "read the step" effect still apply. */
+function goToStep(index, source) {
+  const s0 = store.getState();
+  const vm = derive(s0);
+  if (s0.screen !== SCREENS.FOCUS || !vm.recipe || !Number.isInteger(index)) return;
+  const target = Math.max(0, Math.min(vm.stepCount - 1, index));
+  if (s0.completed) dispatch({ type: 'PREV_STEP' }, source);
+  let guard = 0;
+  while (store.getState().stepIndex !== target && guard++ < 32) {
+    dispatch({ type: store.getState().stepIndex < target ? 'NEXT_STEP' : 'PREV_STEP' }, source);
+  }
+  if (store.getState().stepIndex === target && !s0.completed && s0.stepIndex === target) {
+    dispatch({ type: 'TTS_REPEAT' }, source); // same segment = "read it again"
   }
 }
 
@@ -303,7 +324,10 @@ const helpers = Object.freeze({
 });
 
 function vmFor(state) {
-  return { ...derive(state, Date.now()), app: { mic: appStatus.mic, camera: appStatus.camera, variant: variant.n } };
+  return {
+    ...derive(state, Date.now()),
+    app: { mic: appStatus.mic, camera: appStatus.camera, heard: appStatus.heard, heardInterim: appStatus.heardInterim, variant: variant.n },
+  };
 }
 
 function render() {
@@ -331,7 +355,6 @@ async function switchVariant(n) {
   try { view?.destroy(); } catch (e) { console.error(e); }
   viewRoot.innerHTML = '';
   variant = v;
-  if (v.css) cssLink.setAttribute('href', v.css); else cssLink.removeAttribute('href');
   for (const k of Object.keys(VARIANTS)) body.classList.remove(`variant-${k}`);
   body.classList.add(`variant-${v.n}`);
   view = mod.createView({ root: viewRoot, dispatch: (a) => dispatch(a, 'touch'), helpers, variant: v });
@@ -346,9 +369,16 @@ async function switchVariant(n) {
 
 function renderSwitcher() {
   const sw = $('switcher');
-  sw.innerHTML = `<span class="sw-label">Design</span>` + Object.values(VARIANTS).map((v) =>
-    `<button type="button" data-variant="${v.n}" aria-current="${v.n === variant.n}" title="${esc(v.name)}${v.ready ? '' : ' (coming in V2)'} — key ${v.n}">`
-    + `<kbd>${v.n}</kbd>${esc(v.short)}</button>`).join('');
+  const ns = Object.keys(VARIANTS).map(Number);
+  const i = ns.indexOf(variant.n);
+  const prev = ns[(i - 1 + ns.length) % ns.length];
+  const next = ns[(i + 1) % ns.length];
+  sw.innerHTML = `<span class="sw-label">Design</span>`
+    + `<button type="button" class="sw-step" data-variant="${prev}" title="Previous design" aria-label="Previous design">‹</button>`
+    + Object.values(VARIANTS).map((v) =>
+      `<button type="button" data-variant="${v.n}" aria-current="${v.n === variant.n}" title="${esc(v.name)} — key ${v.n}">`
+      + `<kbd>${v.n}</kbd>${esc(v.short)}</button>`).join('')
+    + `<button type="button" class="sw-step" data-variant="${next}" title="Next design" aria-label="Next design">›</button>`;
 }
 $('switcher').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-variant]');

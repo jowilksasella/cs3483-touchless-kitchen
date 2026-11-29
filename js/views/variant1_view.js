@@ -11,12 +11,14 @@
 //   - Full re-render only when the structural key changes; timer clocks are
 //     patched in place every tick so hover/dwell is not disturbed.
 
+import { createStepScroll } from './step_scroll.js';
+
 const SCREEN_LABEL = { home: 'Home', overview: 'Recipe overview', focus: 'Cooking focus mode' };
 
 export function createView({ root, dispatch, helpers }) {
   const { esc, icon, gestureAttrs: g, formatClock, COMMANDS_BY_SCREEN, RECIPES } = helpers;
   let lastKey = null;
-  let fitRaf = 0;
+  const stepScroll = createStepScroll(root, { body: '.v1-step-body', host: '.v1-step-card' });
 
   root.classList.add('v1');
 
@@ -167,7 +169,7 @@ export function createView({ root, dispatch, helpers }) {
           aria-expanded="${open}">${icon(open ? 'close' : 'list')}Ingredients</button>`}
       </div>
       <div class="v1-progress" aria-live="polite">${esc(progress)}</div>
-      <div class="v1-bar-right">${timersTray(vm, { max: 2, emptyHint: true })}</div>
+      <div class="v1-bar-right">${timersTray(vm, { max: 2, emptyHint: !vm.completed })}</div>
     </header>`;
   }
 
@@ -220,7 +222,8 @@ export function createView({ root, dispatch, helpers }) {
       <div class="v1-stage${state.ingredientsOpen ? ' has-drawer' : ''}">
         <article class="v1-step-card" style="--font-scale:${vm.fontScale}">
           <div class="v1-step-label">STEP ${vm.stepNumber}</div>
-          <div class="v1-step-body"><p class="v1-step-text">${esc(step.text)}</p></div>
+          <div class="v1-step-body step-scroll" tabindex="0"><p class="v1-step-text">${esc(step.text)}</p></div>
+          <span class="step-more">More below ${icon('right')}</span>
           <footer class="v1-step-foot">
             ${tags ? `<div class="v1-step-ings"><span class="v1-foot-label">Ingredients for this step:</span>${tags}</div>` : '<div></div>'}
             ${timerChip}
@@ -274,23 +277,6 @@ export function createView({ root, dispatch, helpers }) {
     ]);
   }
 
-  /** Shrink the step text only if it would overflow the card (never clip). */
-  function fitStep() {
-    fitRaf = 0;
-    const body = root.querySelector('.v1-step-body');
-    const card = root.querySelector('.v1-step-card');
-    if (!body || !card) return;
-    let fit = 1;
-    card.style.setProperty('--fit', '1');
-    for (let i = 0; i < 16 && body.scrollHeight > body.clientHeight + 1; i++) {
-      fit = Math.round((fit - 0.04) * 100) / 100;
-      card.style.setProperty('--fit', String(fit));
-    }
-    card.dataset.fit = String(fit);
-  }
-  const onResize = () => { if (!fitRaf) fitRaf = requestAnimationFrame(fitStep); };
-  window.addEventListener('resize', onResize);
-
   function onSubmit(e) {
     const form = e.target.closest('[data-search-form]');
     if (!form) return;
@@ -315,7 +301,7 @@ export function createView({ root, dispatch, helpers }) {
         q?.focus();
         q?.setSelectionRange?.(q.value.length, q.value.length);
       }
-      if (vm.screen === 'focus') fitStep();
+      if (vm.screen === 'focus') stepScroll.update();
     } else {
       for (const t of vm.activeTimers) {
         const el = root.querySelector(`[data-timer-clock="${t.id}"]`);
@@ -326,9 +312,8 @@ export function createView({ root, dispatch, helpers }) {
   }
 
   function destroy() {
-    window.removeEventListener('resize', onResize);
+    stepScroll.destroy();
     root.removeEventListener('submit', onSubmit);
-    if (fitRaf) cancelAnimationFrame(fitRaf);
     root.classList.remove('v1');
     root.innerHTML = '';
   }
