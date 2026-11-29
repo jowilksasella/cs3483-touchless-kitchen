@@ -1,0 +1,430 @@
+// Touchless Kitchen Interface — app controller (browser).
+//
+//   input adapters ──► semantic actions ──► state.js store ──► effects + view
+//   voice_engine (Web Speech)  ┐
+//   gesture_engine (ml5)       ├─► dispatch(action, source) ─► reduce() ─► view.render(state, vm)
+//   pointer (dwell / grab)     │                                        └► sounds, TTS, localStorage
+//   mouse / touch / keyboard   ┘
+//
+// Variants only render: views are loaded from VARIANTS[n].view and receive
+// createView({root, dispatch, helpers}). Any element with [data-gesture] is a
+// target for mouse, touch, dwell and grab alike; the ONE delegated click
+// handler below turns it into an action. See HANDOFF ADR 17–19.
+
+import { createStore, reduce, initialState, derive, SCREENS } from './state.js';
+import { createVoiceEngine, createTTS } from './voice_engine.js';
+import { createAudioFeedback } from './audio_feedback.js';
+import { createGestureEngine } from './gesture_engine.js';
+import { createPointer } from './pointer.js';
+import { baseHelpers, icon, esc } from './ui_helpers.js';
+import { initDemoControls } from './demo_controls.js';
+
+/** Variant registry — Sub-Agent #4 flips `ready` and fills css/view for 2 & 3. */
+export const VARIANTS = {
+  1: { n: 1, name: 'Swiss Kitchen Minimal', short: 'Swiss Minimal', css: 'css/variant-1-v3.css', view: './views/variant1_view.js', ready: true },
+  2: { n: 2, name: 'Variant 2', short: 'Variant 2', css: null, view: './views/placeholder_view.js', ready: false },
+  3: { n: 3, name: 'Variant 3', short: 'Variant 3', css: null, view: './views/placeholder_view.js', ready: false },
+};
+
+const SAVED_KEY = 'touchlessKitchen.saved.v1';
+const TICK_MS = 250;
+const params = new URLSearchParams(location.search);
+
+// ------------------------------------------------------------------ DOM
+const $ = (id) => document.getElementById(id);
+const body = document.body;
+const screenEl = $('screen');
+const viewRoot = $('view-root');
+const edgeEl = $('edge');
+const toastEl = $('toast');
+const cssLink = $('variant-css');
+const chips = { camera: $('chip-camera'), mic: $('chip-mic'), heard: $('chip-heard'), tts: $('chip-tts') };
+
+// ------------------------------------------------------------------ persistence
+function loadSaved() {
+  try {
+    const v = JSON.parse(localStorage.getItem(SAVED_KEY) ?? '[]');
+    return Array.isArray(v) ? v : [];
+  } catch { return []; }
+}
+function persistSaved(saved) {
+  try { localStorage.setItem(SAVED_KEY, JSON.stringify(saved)); } catch { /* private mode: keep in memory */ }
+}
+
+// ------------------------------------------------------------------ runtime log (dev console + tests)
+let demo = null; // demo_controls instance (set at boot)
+const log = [];
+function note(kind, detail) {
+  log.push({ t: Date.now(), kind, detail });
+  if (log.length > 400) log.splice(0, log.length - 400);
+  demo?.onLog?.(kind, detail);
+}
+
+// ------------------------------------------------------------------ engines
+const audio = createAudioFeedback();
+const appStatus = { camera: 'loading', cameraMsg: '', mic: 'idle', micMsg: '', heard: '', heardInterim: false };
+const tts = createTTS({
+  onStatus: (s) => queueMicrotask(() => dispatch({ type: 'TTS_STATUS', status: s }, 'system')),
+});
+let ttsMuted = false;
+
+const voice = createVoiceEngine({
+  getContext: () => {
+    const s = store.getState();
+    const vm = derive(s);
+    return {
+      screen: s.screen,
+      recipeName: vm.recipe?.name,
+      stepNumber: vm.step ? vm.stepNumber : undefined,
+      stepTimerSec: vm.step?.timerSec ?? undefined,
+      ttsStatus: s.tts.status,
+    };
+  },
+  onInterim: (t) => setHeard(t, true),
+  onFinal: (t) => { setHeard(t, false); note('heard', t); },
+  onCommand: (action) => { note('voice', action); dispatch(action, 'voice'); },
+  onStatus: (s, msg) => {
+    appStatus.mic = s;
+    appStatus.micMsg = msg;
+    if (s === 'listening') audio.play('listen');
+    updateChips();
+    rerender();
+  },
+});
+appStatus.mic = voice.status;
+
+let gesture = null; // created asynchronously (loads p5 + ml5)
+
+// ------------------------------------------------------------------ store
+let store = null;
+let prevFeedback = null;
+let prevScreen = null;
+
+function makeStore(saved) {
+  store = createStore(reduce, initialState({ saved }));
+  prevFeedback = null;
+  prevScreen = store.getState().screen;
+  store.subscribe(onState);
+  return store;
+}
+
+/** Single entry point for every input channel. */
+function dispatch(action, source) {
+  if (!action || typeof action.type !== 'string') return null;
+  const a = { ...action };
+  if (!a.source && source) a.source = source;
+  if (!Number.isFinite(a.now)) a.now = Date.now(); // timers need it; feedback uses it as `at`
+  if (a.type !== 'TIMER_TICK' && a.type !== 'TTS_STATUS') note('action', a);
+  return store.dispatch(a);
+}
+
+function onState(state, action) {
+  // 1. feedback first (a nested dispatch from an effect must not swallow it)
+  if (state.lastFeedback && state.lastFeedback !== prevFeedback) {
+    prevFeedback = state.lastFeedback;
+    showFeedback(state.lastFeedback, action);
+  }
+  if (state.screen !== prevScreen) {
+    prevScreen = state.screen;
+    pointer.lock(); // Midas guard: new screen, cursor must move before dwell
+  }
+  // 2. effects, in order
+  for (const fx of state.effects) runEffect(fx, state);
+  // 3. keep TTS engine in sync with mute/rate
+  const wantMuted = state.tts.status === 'muted';
+  if (wantMuted !== ttsMuted) { ttsMuted = wantMuted; tts.setMuted(wantMuted); }
+  tts.setRate(state.tts.rate);
+  // 4. render
+  render();
+}
+
+function runEffect(fx, state) {
+  switch (fx.kind) {
+    case 'sound': audio.play(fx.name); note('sound', fx.name); break;
+    case 'speak': tts.setRate(state.tts.rate); tts.speak(fx.text); note('speak', fx.text); break;
+    case 'cancelSpeech': tts.cancel(); break;
+    case 'pauseSpeech': tts.pause(); break;
+    case 'resumeSpeech': tts.resume(); break;
+    case 'persistSaved': persistSaved(fx.saved); break;
+    default: break;
+  }
+}
+
+// ------------------------------------------------------------------ feedback (edge + badge)
+const ICON = { ok: 'check', error: 'alert', info: 'info', timer: 'bell' };
+const SRC = { voice: 'Voice', gesture: 'Gesture', sim: 'Simulated', touch: 'Touch', system: 'System' };
+let toastTimer = 0;
+let edgeTimer = 0;
+
+function showFeedback(fb, action) {
+  const kind = action?.type === 'TIMER_TICK' && /^Timer finished/.test(fb.message) ? 'timer' : fb.kind;
+  edgeEl.className = `edge edge--${kind}`;
+  void edgeEl.offsetWidth; // restart the animation
+  edgeEl.classList.add('is-on');
+  clearTimeout(edgeTimer);
+  edgeTimer = setTimeout(() => edgeEl.classList.remove('is-on'), kind === 'timer' ? 2500 : 1200);
+
+  toastEl.hidden = false;
+  toastEl.dataset.kind = kind;
+  toastEl.innerHTML = `${icon(ICON[kind] ?? 'info')}<span class="toast-msg">${esc(fb.message)}</span>`
+    + (SRC[fb.source] && fb.source !== 'system' ? `<span class="toast-src">${SRC[fb.source]}</span>` : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toastEl.hidden = true; }, kind === 'error' ? 4200 : kind === 'timer' ? 5000 : 2600);
+  note('feedback', `${kind}: ${fb.message}`);
+}
+
+// ------------------------------------------------------------------ status chips
+const CAMERA_TEXT = {
+  loading: 'Camera: starting…',
+  ready: 'Camera: show your hand',
+  tracking: 'Camera: hand detected',
+  'no-camera': 'Camera: not found',
+  denied: 'Camera: blocked',
+  'model-error': 'Camera: hand model failed',
+  stopped: 'Camera: off',
+};
+const MIC_TEXT = {
+  idle: 'Mic: off (click to start)',
+  listening: 'Mic: listening',
+  error: 'Mic: unavailable',
+  denied: 'Mic: blocked',
+  unsupported: 'Mic: needs Chrome',
+};
+const TTS_TEXT = { idle: 'Voice: on', speaking: 'Voice: reading', paused: 'Voice: paused', muted: 'Voice: muted' };
+
+function setChip(el, state, text, title = '') {
+  el.dataset.state = state;
+  el.querySelector('.txt').textContent = text;
+  el.title = title || text;
+}
+function updateChips() {
+  setChip(chips.camera, appStatus.camera, CAMERA_TEXT[appStatus.camera] ?? `Camera: ${appStatus.camera}`, appStatus.cameraMsg);
+  setChip(chips.mic, appStatus.mic, MIC_TEXT[appStatus.mic] ?? `Mic: ${appStatus.mic}`, appStatus.micMsg);
+  const st = store?.getState().tts.status ?? 'idle';
+  setChip(chips.tts, st, TTS_TEXT[st] ?? st);
+  chips.heard.classList.toggle('is-interim', appStatus.heardInterim);
+  chips.heard.querySelector('.txt').textContent = appStatus.heard ? `Heard: “${appStatus.heard}”` : 'Heard: —';
+}
+function setHeard(text, interim) {
+  appStatus.heard = text;
+  appStatus.heardInterim = interim;
+  updateChips();
+}
+
+// ------------------------------------------------------------------ pointer (hand cursor)
+const pointer = createPointer({
+  screenEl,
+  cursorEl: $('cursor'),
+  onActivate: (el, how, src) => note('activate', `${how}/${src} ${el.dataset.gesture} ${el.dataset.args ?? ''}`),
+  onGrabMiss: (why) => note('grab-miss', why),
+});
+
+function handleGestureEvent(ev) {
+  const source = ev.simulated ? 'sim' : 'gesture';
+  switch (ev.type) {
+    case 'cursor': pointer.update(ev); break;
+    case 'grab': pointer.grab(); break;
+    case 'release': pointer.release(); break;
+    case 'swipe': dispatch({ type: 'SWIPE', dir: ev.dir }, source); break;
+    case 'pinch':
+      if (store.getState().screen === SCREENS.FOCUS) dispatch({ type: ev.dir === 'up' ? 'FONT_UP' : 'FONT_DOWN' }, source);
+      else note('pinch-ignored', 'text size works in cooking mode');
+      break;
+    default: break;
+  }
+}
+
+/** Simulated gesture: through the engine when it exists (same path), else directly. */
+function simulateGesture(ev) {
+  if (gesture) return gesture.simulate(ev);
+  const e = { ...ev, simulated: true, t: performance.now() };
+  if (e.type === 'cursor') { e.visible = e.visible ?? true; e.busy = e.busy ?? false; e.grabbing = e.grabbing ?? false; }
+  handleGestureEvent(e);
+  return e;
+}
+
+// ------------------------------------------------------------------ targets: ONE delegated click handler
+function activateTarget(el, source) {
+  const type = el.dataset.gesture;
+  let args = {};
+  try { args = el.dataset.args ? JSON.parse(el.dataset.args) : {}; } catch { args = {}; }
+  if (type.startsWith('app:')) return appCommand(type.slice(4), args);
+  return dispatch({ type, ...args }, source);
+}
+
+screenEl.addEventListener('click', (e) => {
+  const el = e.target.closest?.('[data-gesture]');
+  if (!el || !screenEl.contains(el)) return;
+  e.preventDefault();
+  const source = e.isTrusted ? 'touch' : (pointer.activeSource ?? 'sim');
+  activateTarget(el, source);
+});
+
+function appCommand(cmd, args) {
+  switch (cmd) {
+    case 'mic': toggleVoice(); break;
+    case 'variant': switchVariant(args.n); break;
+    default: note('app', `unknown app command ${cmd}`);
+  }
+}
+
+// ------------------------------------------------------------------ voice + audio unlock
+let userStarted = false;
+let voiceWanted = params.get('voice') !== '0';
+
+function toggleVoice(force) {
+  const on = force ?? !(voice.enabled || voice.status === 'listening');
+  audio.unlock();
+  voiceWanted = on;
+  if (on) voice.start(); else voice.stop();
+  appStatus.mic = voice.status;
+  appStatus.micMsg = voice.message;
+  updateChips();
+  rerender();
+}
+
+function onFirstUserGesture() {
+  if (userStarted) return;
+  userStarted = true;
+  audio.unlock();
+  if (voiceWanted && voice.isSupported) voice.start();
+}
+window.addEventListener('pointerdown', onFirstUserGesture, { capture: true });
+window.addEventListener('keydown', onFirstUserGesture, { capture: true });
+
+// ------------------------------------------------------------------ variants + render
+let view = null;
+let variant = VARIANTS[Number(params.get('variant'))] ?? VARIANTS[1];
+let loadToken = 0;
+
+const helpers = Object.freeze({
+  ...baseHelpers,
+  get app() { return { ...appStatus, variant: variant.n }; },
+});
+
+function vmFor(state) {
+  return { ...derive(state, Date.now()), app: { mic: appStatus.mic, camera: appStatus.camera, variant: variant.n } };
+}
+
+function render() {
+  updateChips();
+  if (!view) return;
+  const state = store.getState();
+  body.classList.remove('screen-home', 'screen-overview', 'screen-focus');
+  body.classList.add(`screen-${state.screen}`);
+  try { view.render(state, vmFor(state)); } catch (e) { console.error('view.render', e); }
+  demo?.onRender?.(state);
+}
+const rerender = () => render();
+
+async function switchVariant(n) {
+  const v = VARIANTS[Number(n)] ?? VARIANTS[1];
+  const token = ++loadToken;
+  let mod;
+  try {
+    mod = await import(v.view);
+  } catch (e) {
+    console.error('variant load failed', e);
+    return;
+  }
+  if (token !== loadToken) return;
+  try { view?.destroy(); } catch (e) { console.error(e); }
+  viewRoot.innerHTML = '';
+  variant = v;
+  if (v.css) cssLink.setAttribute('href', v.css); else cssLink.removeAttribute('href');
+  for (const k of Object.keys(VARIANTS)) body.classList.remove(`variant-${k}`);
+  body.classList.add(`variant-${v.n}`);
+  view = mod.createView({ root: viewRoot, dispatch: (a) => dispatch(a, 'touch'), helpers, variant: v });
+  const p = new URLSearchParams(location.search);
+  p.set('variant', String(v.n));
+  history.replaceState(null, '', `${location.pathname}?${p}`);
+  document.title = `Touchless Kitchen — ${v.name}`;
+  renderSwitcher();
+  render();
+  demo?.refresh?.();
+}
+
+function renderSwitcher() {
+  const sw = $('switcher');
+  sw.innerHTML = `<span class="sw-label">Design</span>` + Object.values(VARIANTS).map((v) =>
+    `<button type="button" data-variant="${v.n}" aria-current="${v.n === variant.n}" title="${esc(v.name)}${v.ready ? '' : ' (coming in V2)'} — key ${v.n}">`
+    + `<kbd>${v.n}</kbd>${esc(v.short)}</button>`).join('');
+}
+$('switcher').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-variant]');
+  if (b) switchVariant(b.dataset.variant);
+});
+
+// ------------------------------------------------------------------ timers
+setInterval(() => {
+  if (store.getState().timers.some((t) => !t.done && !t.paused)) dispatch({ type: 'TIMER_TICK' }, 'system');
+}, TICK_MS);
+
+// ------------------------------------------------------------------ camera
+async function startCamera() {
+  try {
+    gesture = await createGestureEngine({
+      container: $('pip'),
+      opts: { width: 240, height: 180 },
+      onEvent: handleGestureEvent,
+      onStatus: (s, msg) => {
+        appStatus.camera = s;
+        appStatus.cameraMsg = msg;
+        note('camera', `${s}${msg ? ` — ${msg}` : ''}`);
+        updateChips();
+        rerender();
+        demo?.refresh?.();
+      },
+    });
+    if (params.get('camera') === '0') {
+      appStatus.camera = 'stopped';
+      appStatus.cameraMsg = 'Camera disabled by ?camera=0 — use mouse or [D] simulation';
+      updateChips();
+    } else {
+      await gesture.start();
+    }
+  } catch (e) {
+    appStatus.camera = 'model-error';
+    appStatus.cameraMsg = `Gesture engine failed: ${e?.message ?? e}`;
+    updateChips();
+  }
+  demo?.refresh?.();
+}
+
+// ------------------------------------------------------------------ reset (dev console)
+function resetAll() {
+  try { localStorage.removeItem(SAVED_KEY); } catch { /* ignore */ }
+  tts.cancel();
+  makeStore([]);
+  render();
+  showFeedback({ kind: 'info', message: 'Demo reset — saved recipes cleared', source: 'system' });
+}
+
+// ------------------------------------------------------------------ boot
+makeStore(loadSaved());
+
+const app = {
+  get store() { return store; },
+  dispatch,
+  derive: () => derive(store.getState(), Date.now()),
+  get gesture() { return gesture; },
+  voice, tts, audio, pointer,
+  simulateGesture,
+  submitVoice: (text) => voice.submit(text),
+  toggleVoice,
+  switchVariant,
+  resetAll,
+  startCamera: () => (gesture ? gesture.start() : startCamera()),
+  stopCamera: () => gesture?.stop(),
+  get status() { return { ...appStatus, variant: variant.n, ttsSupported: tts.isSupported, ttsVoice: tts.voiceName, voiceSupported: voice.isSupported }; },
+  log,
+  screenEl,
+  VARIANTS,
+};
+window.TK = app; // dev handle (console + automated checks)
+
+demo = initDemoControls(app);
+app.demo = demo;
+await switchVariant(variant.n);
+updateChips();
+startCamera();
