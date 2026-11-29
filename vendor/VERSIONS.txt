@@ -1,0 +1,22 @@
+Vendored browser libraries (loaded by js/gesture_engine.js BEFORE the CDN fallback)
+Downloaded 2026-11-29 (HKT). npm registry dist-tags checked same day:
+  ml5  latest = 1.4.0
+  p5   latest = 2.4.0, r1 (v1 line) = 1.11.13  -> course uses p5 1.x, so 1.11.13 is vendored
+
+File            Version   Bytes     SHA-256
+p5.min.js       1.11.13   1063246   e9df7d05fd7c3ff028fc09a312a43101241f23c43143b387bf89d96b2e4e0849
+ml5.min.js      1.4.0     4512403   5facbc15115a5f0277f0e99e634ffe606f5382c9efd72d5092d9701aaaf680c5
+
+Sources:
+  https://cdn.jsdelivr.net/npm/p5@1.11.13/lib/p5.min.js   (header: "p5.js v1.11.13 April 08, 2026")
+  https://unpkg.com/ml5@1.4.0/dist/ml5.min.js            (contains version string "1.4.0")
+Integrity cross-check: both SHA-256 values are identical to the files inside the npm
+tarballs registry.npmjs.org/p5/-/p5-1.11.13.tgz (package/lib/p5.min.js) and
+registry.npmjs.org/ml5/-/ml5-1.4.0.tgz (package/dist/ml5.min.js).
+
+KNOWN RISK: only the libraries are local. ml5.handPose downloads its MODEL WEIGHTS at
+runtime (default runtime "tfjs": https://tfhub.dev/mediapipe/tfjs-model/handpose_3d/...,
+which redirects to kaggle.com / storage.googleapis.com). Offline, behind a blocking
+VPN/firewall, or if those hosts are unreachable, gesture_engine reports 'model-error'
+and the UI must fall back to simulated gesture buttons.
+Licences: p5.js LGPL-2.1, ml5.js MIT (see the npm packages).
