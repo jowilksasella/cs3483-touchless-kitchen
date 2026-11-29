@@ -1,0 +1,17 @@
+# OS / editor
+Thumbs.db
+desktop.ini
+.DS_Store
+*.swp
+.vscode/
+# secrets
+.env
+*.key
+# large / temp captures (final screenshots kept under screenshots/final/)
+tmp/
+*.mp4
+*.mov
+*.webm
+screenshots/raw/
+node_modules/
+__pycache__/
