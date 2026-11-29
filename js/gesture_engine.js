@@ -109,6 +109,7 @@ export async function createGestureEngine({ container, onEvent, onStatus, opts =
   let lastCursor = null;
   let lastMetrics = null;
   let startToken = 0;
+  let modelPromise = null;
 
   const setStatus = (s, msg = '') => {
     if (s === status && msg === message) return;
@@ -202,9 +203,26 @@ export async function createGestureEngine({ container, onEvent, onStatus, opts =
     };
   }
 
-  async function probeCamera() {
+  /**
+   * Course pattern: handPose = ml5.handPose(options) ... handPose.detectStart(video, cb).
+   * ml5 1.4.0 returns the model object synchronously (loading in the background,
+   * `.ready` resolves when done) when p5 1.x is on the page, or a Promise when it
+   * is not. Both are awaited here so detectStart() never runs on an unloaded model.
+   */
+  async function loadModel() {
+    const m = window.ml5.handPose({ flipped: true, maxHands: 1 });
+    if (m && typeof m.then === 'function') return m;
+    if (m?.ready) await m.ready;
+    return m;
+  }
+
+  async function probeCamera(token) {
     const md = navigator.mediaDevices;
     if (!md?.getUserMedia) return { status: 'no-camera', message: 'This browser cannot access a camera (needs https or localhost)' };
+    // A permission prompt the user has not answered yet keeps this pending; say so.
+    const nag = setTimeout(() => {
+      if (token === startToken) setStatus('loading', 'Waiting for camera permission — click "Allow" in the address bar');
+    }, 3000);
     try {
       const stream = await md.getUserMedia({ video: true, audio: false });
       stream.getTracks().forEach((t) => t.stop());
@@ -218,12 +236,23 @@ export async function createGestureEngine({ container, onEvent, onStatus, opts =
         return { status: 'no-camera', message: 'Camera is busy in another app (Teams/Zoom?) — close it and retry' };
       }
       return { status: 'no-camera', message: `No camera found (${name || e?.message || 'unknown'}) — use the simulated gesture buttons` };
+    } finally {
+      clearTimeout(nag);
     }
   }
 
-  async function start() {
+  let inFlight = null;
+  /** Idempotent: a second call while starting returns the same promise; while running it is a no-op. */
+  function start() {
+    if (inFlight) return inFlight;
+    if (p5inst) return Promise.resolve(status);
+    const p = doStart().finally(() => { if (inFlight === p) inFlight = null; });
+    inFlight = p;
+    return p;
+  }
+
+  async function doStart() {
     const token = ++startToken;
-    if (p5inst) return status;
     setStatus('loading', 'Starting camera');
     if (!libs) {
       try { libs = await loadGestureLibraries(); libError = null; } catch (e) { libError = e; }
@@ -232,12 +261,22 @@ export async function createGestureEngine({ container, onEvent, onStatus, opts =
       setStatus('model-error', `Hand-tracking library failed to load (${libError?.message ?? 'unknown'}) — use the simulated gesture buttons`);
       return status;
     }
-    const camErr = await probeCamera();
+    const camErr = await probeCamera(token);
     if (token !== startToken) return status;
     if (camErr) {
       setStatus(camErr.status, camErr.message);
       return status;
     }
+    // Start the model download BEFORE creating the p5 instance: ml5 wraps
+    // ml5.handPose() in a p5-preload helper once a p5 instance exists, and that
+    // helper leaves a rejected `.ready` unhandled (console "Uncaught (in promise)").
+    // The model promise is cached, so stop() + start() does not download again.
+    if (!modelPromise) {
+      const mp = loadModel();
+      modelPromise = mp;
+      mp.catch(() => { if (modelPromise === mp) modelPromise = null; }); // marks it handled; allows a retry
+    }
+    const pendingModel = modelPromise;
     try {
       p5inst = new window.p5(sketch, container);
       await new Promise((resolve, reject) => {
@@ -246,6 +285,7 @@ export async function createGestureEngine({ container, onEvent, onStatus, opts =
         video.hide();
       });
     } catch (e) {
+      if (token !== startToken) return status;
       teardown();
       setStatus('no-camera', `Camera could not start: ${e?.message ?? e}`);
       return status;
@@ -253,24 +293,22 @@ export async function createGestureEngine({ container, onEvent, onStatus, opts =
     if (token !== startToken) return status;
     setStatus('loading', 'Loading hand model (downloads from the internet the first time)');
     try {
-      // ml5 1.x: with p5 1.x on the page, ml5.handPose() returns the model object
-      // synchronously and loads in the background (`.ready`); without p5 it returns
-      // a Promise. Awaiting the right one before detectStart() avoids a race.
-      let m = window.ml5.handPose({ flipped: true, maxHands: 1 });
-      if (m && typeof m.then === 'function') m = await withTimeout(m, MODEL_TIMEOUT_MS, 'hand model');
-      else if (m?.ready) await withTimeout(Promise.resolve(m.ready), MODEL_TIMEOUT_MS, 'hand model');
+      const m = await withTimeout(pendingModel, MODEL_TIMEOUT_MS, 'hand model');
+      if (!m?.detectStart) throw new Error('handPose returned no model');
+      if (token !== startToken) return status; // stop() ran meanwhile
       model = m;
-      if (token !== startToken) return status;
       model.detectStart(video, onResults);
       setStatus('ready', 'Show your open hand to the camera');
     } catch (e) {
+      if (token !== startToken) return status;
+      modelPromise = null;
       setStatus('model-error', `Hand model failed to load (${e?.message ?? e}) — check the internet/VPN, or use the simulated gesture buttons`);
     }
     return status;
   }
 
   function teardown() {
-    try { model?.detectStop?.(); } catch { /* ignore */ }
+    try { model?.detectStop?.(); } catch { /* ignore */ } // model object itself is kept (cached)
     try { video?.elt?.srcObject?.getTracks?.().forEach((t) => t.stop()); } catch { /* ignore */ }
     try { video?.remove?.(); } catch { /* ignore */ }
     try { p5inst?.remove?.(); } catch { /* ignore */ }
@@ -282,6 +320,7 @@ export async function createGestureEngine({ container, onEvent, onStatus, opts =
 
   function stop() {
     startToken += 1;
+    inFlight = null;
     teardown();
     core.reset();
     setStatus('stopped', '');
