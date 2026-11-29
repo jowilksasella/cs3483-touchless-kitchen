@@ -15,3 +15,8 @@ tmp/
 screenshots/raw/
 node_modules/
 __pycache__/
+
+# watchdog runtime files
+.heartbeat
+.heartbeat.alerted
+.heartbeat.log
