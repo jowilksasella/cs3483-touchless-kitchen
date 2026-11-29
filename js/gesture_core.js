@@ -7,7 +7,8 @@
 //   { type:'hand',   present, t }                          on change (absence debounced by lostMs)
 //   { type:'grab', x, y, t } / { type:'release', t }       closed fist (edge-triggered) / reopened
 //   { type:'swipe',  dir:'left'|'right', t }               fast horizontal palm motion
-//   { type:'pinch',  dir:'up'|'down', ratio, t }           thumb–index spread / close (zoom)
+//   { type:'pinch',  dir:'up'|'down', ratio, t }           thumb–index spread / close (zoom);
+//                                                           starts from an engaged pinch (tips touching)
 //
 // Coordinates: keypoints are expected ALREADY MIRRORED (ml5.handPose({flipped:true})
 // on a createCapture(VIDEO,{flipped:true})), i.e. "as the user sees themself".
@@ -42,7 +43,8 @@ export const DEFAULT_GESTURE_OPTS = Object.freeze({
   swipeCooldownMs: 900,
   swipeBusyFrac: 0.5, // motion > this * swipeMinDx inside the window = "swipe in progress"
   // pinch
-  pinchHoldMs: 250, // posture held this long before a baseline is taken
+  pinchHoldMs: 250, // engaged pinch held this long before the first baseline is taken
+  pinchEngageRatio: 0.45, // first baseline only while thumb & index are (nearly) touching
   pinchDeadzone: 0.08,
   pinchStep: 0.25,
   pinchMinIntervalMs: 450,
@@ -229,7 +231,11 @@ export function createGestureCore(userOpts = {}) {
         candidate = null;
         postureSince = t;
       } else if (baseline == null) {
-        if (t - postureSince >= o.pinchHoldMs) baseline = pr;
+        // An open hand also has ring+pinky extended, so the FIRST baseline needs an
+        // engaged pinch (thumb near index). Otherwise relaxing the thumb of an open
+        // hand would read as "pinch down". Later baselines follow each emit.
+        if (pr >= o.pinchEngageRatio) postureSince = t;
+        else if (t - postureSince >= o.pinchHoldMs) baseline = pr;
       } else {
         const need = o.pinchDeadzone + o.pinchStep;
         const dir = pr > baseline + need ? 'up' : pr < baseline - need ? 'down' : null;
