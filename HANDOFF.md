@@ -1,14 +1,14 @@
 # CS3483 Prototype — Agent Handoff State
-- **Updated At (HKT)**: 2026-11-29 17:50
+- **Updated At (HKT)**: 2026-11-29 18:25
 - **GitHub Private Repo**: https://github.com/jowilksasella/cs3483-touchless-kitchen
-- **Current Branch / Latest Commit**: `main` / `444c565` (last code commit; the commit updating this HANDOFF.md comes directly after it — run `git log -n 1` for the exact head)
+- **Current Branch / Latest Commit**: `main` / `dead7fa` (last content commit; the commit updating this HANDOFF.md comes directly after it — run `git log -n 1` for the exact head)
 - **Latest GitHub Release**: `V0` (V1 is tagged by the main agent only after #3 closes V1)
 - **Master Plan Reference**: `C:\Users\Administrator\.gemini\antigravity\brain\5021f3cb-0fd3-4d12-bbeb-0324c67d3fd4\CS3483_Opus_Execution_Plan.md`
 
 ## 1. Sub-Agent Queue Progress
 - [x] #1 (V0): `js/recipes.js` (8 recipes + search), `js/state.js` (pure reducer/store/derive), `tests/state.test.mjs` (15 passing), `Start_Demo.bat`, `README_HOW_TO_RUN.txt`, placeholder `index.html`, this file
 - [x] #2 (V1前半): `js/audio_feedback.js`, `js/voice_parser.js`, `js/voice_engine.js`, `js/gesture_core.js`, `js/gesture_engine.js`, `vendor/` (p5 1.11.13, ml5 1.4.0), `tests/voice.test.mjs`, `tests/gesture.test.mjs` (38 tests total passing)
-- [ ] #3 (V1收口): app.html, base.css, Variant 1, demo_controls.js
+- [x] #3 (V1收口): `app.html`, `css/base.css`, `css/variant-1-v3.css`, `js/pointer.js`, `js/ui_helpers.js`, `js/views/variant1_view.js`, `js/views/placeholder_view.js`, `js/app.js`, `js/demo_controls.js`, launcher `index.html` (interim), `tools/heartbeat.sh` + `tools/watchdog/`, `screenshots/v1/*.png`
 - [ ] #4 (V2): Variants 2 & 3, switcher, index.html, Teammate_Vote_Message.txt
 - [ ] #5 (V2.1): Report_Section4_5_Upgrade.md + video script
 
@@ -28,6 +28,17 @@
 | `js/gesture_engine.js` | Browser adapter (p5 instance mode PiP + ml5 handPose). Exports `GESTURE_STATUSES, loadGestureLibraries, createGestureEngine`. `await createGestureEngine({container,onEvent,onStatus,opts})` → `start()` (Promise of final status; idempotent), `stop()`, `simulate(event)`, `setDebug(b)`, `status, message, libraries, metrics`. Statuses: `loading, ready, tracking, no-camera, denied, model-error, stopped`. Never throws. |
 | `vendor/` | `p5.min.js` 1.11.13, `ml5.min.js` 1.4.0, `VERSIONS.txt` (source URLs + sha256). |
 | `tests/voice.test.mjs`, `tests/gesture.test.mjs` | Parser/duration/audio-band tests; synthetic-keypoint gesture tests. |
+| `app.html` | Single route `app.html?variant=1|2|3` (`&camera=0` disables the webcam, `&voice=0` voice). Tablet frame, `#view-root`, status chips (camera / mic / heard / TTS / dev keys), `#edge` overlay, `#toast` feedback badge, side legend + PiP `#pip`, floating `#switcher`, `#cursor` (dwell ring), `#caption`, `#dev-console`. |
+| `css/base.css` | Palette tokens, frame, chips, cursor/dwell ring, edge feedback (`edge--ok` 4px orange inner frame + glow; `edge--info` dark frame + dotted inner line; `edge--error` distinct pattern; `edge--timer` 8px), toast kinds (error = white + 3px dashed border + icon), disabled-not-hidden buttons (dashed), switcher, dev console, `body.clean` rules. |
+| `css/variant-1-v3.css` | Variant 1 "Swiss Kitchen Minimal" (Version 3 wireframes A1–A3). Step text `--v1-step: clamp(28px,4.2vh,50px) × font-scale × --fit`. |
+| `js/pointer.js` | `createPointer({screenEl,cursorEl,onActivate,onGrabMiss})`: hit-tests `[data-gesture]` with 12 px invisible padding, dwell (`data-dwell` override, default 900 ms), grab = instant activate, Midas-touch guard (dwell suspended after activation/screen change until the cursor moves). |
+| `js/ui_helpers.js` | Shared view helpers (`esc`, `icon`, `g()` attribute builder, labels) passed to views as `helpers`. |
+| `js/views/variant1_view.js` | Variant 1 view (Home / Overview / Focus / Closure). `fitStep()` shrinks text in 0.04 steps (max 16) only if the step body would overflow. |
+| `js/views/placeholder_view.js` | Variants 2/3 placeholder ("coming in V2"). |
+| `js/app.js` | Controller: store, effects (sound/speak/persist), TTS, voice, gesture events → actions, variant loading, 250 ms `TIMER_TICK`, first pointer/key unlocks audio + starts voice. Dev handle `window.TK` (`dispatch, store, derive, simulateGesture, submitVoice, toggleVoice, switchVariant, resetAll, demo.runWalk(n), log, status`). |
+| `js/demo_controls.js` | `[D]` console (simulated gestures, typed voice → same `parseCommand` path, statuses, reset), `[C]` clean mode, keys ←/→ swipe, Enter grab, +/- font, V voice, 1/2/3 variant; Guided Walkthroughs ① full flow ② step-1 swipe-right boundary ③ 10 s voice timer, each returning `{pass, checks[]}`. |
+| `tools/heartbeat.sh`, `tools/watchdog/` | Agent heartbeat (`bash tools/heartbeat.sh "<task>" [running|idle]` → `.heartbeat`, gitignored) + Windows scheduled-task watchdog that toasts the user if it is stale > 15 min. |
+| `screenshots/v1/` | `home, overview, focus, focus_drawer_timer, focus_160, closure` (1280×800) + `home_1920x1080` — headless Chrome captures. |
 
 Recipes (from `../05_Project_Design_Report/figures/draw_wireframes_v2.py:111-113`): Fried Rice 15 min, Pancakes 20, Tomato & Egg 10, Beef Stew 90, Cookies 35, Corn Soup 25, Curry 40, Salad 10. `quick` tag = ≤15 min → Fried Rice, Tomato & Egg, Salad. Fried Rice has 8 steps with "Add the rice and stir for 5 minutes." as step 3 (matches wireframe A3 "Step 3 of 8").
 
@@ -56,7 +67,29 @@ Wireframe UI labels worth reusing (same file): Home "Recipes", search placeholde
   - Run C, fake camera + external DNS blocked (`--host-resolver-rules`): `…model-error…` with message `Hand model failed to load (Failed to fetch)`; restart retried the download and again gave `model-error`.
   - Console in all runs: **no uncaught exceptions, no unhandled rejections**. Only browser/library noise: `AudioContext was not allowed to start` (no user gesture in headless), ml5 banner, `Initialization of backend webgpu failed` (tfjs falls back to WebGL), software-WebGL deprecation warning, favicon 404, and in run C the tfhub.dev `ERR_NAME_NOT_RESOLVED`.
 
+**V1 close (#3), 2026-11-29 ~18:20 HKT, commits `b02a95c`, `dead7fa`:**
+- `node --test` (Node v22.23.5) → `# tests 38` `# pass 38` `# fail 0` `# cancelled 0` `# skipped 0`.
+- Headless Chrome 158.0.8127.36 (`--headless=new`, CDP over Node's built-in WebSocket, `--use-fake-ui-for-media-stream`, no camera device → camera chip "not found") + `python3 -m http.server 8791`, `app.html?variant=1`. Assertions (all PASS at 1280×800; the 15 non-walkthrough ones also PASS at 1920×1080):
+  - Variant 1 loads; 8 home cards; every visible `[data-gesture]` target ≥ 56 px.
+  - Real key events: `D` shows console + switcher; `C` → console, switcher, dev chip `display:none`, PiP + status bar still shown; first key sets `audio.unlocked`.
+  - Overview + `←` key (gesture swipe-right path) → Home.
+  - Focus step 1 + simulated swipe right → stays Focus step 1, badge "Already at step 1 — say "Exit" to return to overview", `edge--info`.
+  - Prev at step 1: `aria-disabled="true"`, visible, dashed border; enabled at step 2.
+  - Unrecognised voice ("banana helicopter") → badge kind `error`, icon + dashed border + text `Didn't catch "banana helicopter". Try "Next step", "Repeat" or "Set timer for 5 minutes"`, `edge--error`, Heard chip updated.
+  - Ingredients hot zone (`data-dwell="600"`): simulated cursor held on it → still closed at ~400 ms, opened after 612 ms (wall clock incl. CDP latency).
+  - Grab while hovering Next → next step instantly; pinch up → `FONT_UP`; mouse `.click()` on Exit → Overview.
+  - Guided walkthrough ① PASS (9/9 checks), ② PASS (6/6), ③ PASS (5/5): 10 s voice timer done after **10.3 s on the real clock (no faked time)**, `timerDone` sound + "Timer finished…" speak effect emitted, "cancel timer" dismissed it.
+  - Font fit sweep, all 8 recipes × every step, levels 85 % and 160 %, drawer closed/open: **0 overflow, 0 clipped** at both sizes. Fried Rice step 3: 160 % = 53.8 px at 1280×800, 72.6 px at 1920×1080. Auto-shrink (`data-fit`) only kicks in at 1280×800 + 160 %: min 0.84 (cookies #2) without drawer, **0.56 (beef-stew #2) with the drawer open**; none at 1920×1080.
+- Console in every run: **zero app errors / exceptions / unhandled rejections**; only library noise = ml5 v1.4.0 banner (`console.log`).
+- Screenshots viewed and compared with `../05_Project_Design_Report/figures/final/A1_home.png`, `A2_overview.png`, `A3_focus_mode.png`: Home 4×2 grid + search/Mic/Saved row + status strip match; Overview Back/title/Save, image, meta line, dotted-leader ingredients, full steps list, dark Start cooking match; Focus top bar (Exit + Ingredients left, "Step 3 of 8" centre, timer right), large step card, progress dots, Prev / Read-Repeat / A− % A+ / Next match the layout. Intentional deviations: step text left-aligned (wireframe centred), explicit Exit + Next/Prev buttons instead of `<`/`>` arrows, cheat-sheet "Say" row, search hint says "Search curry".
+- Server and Chrome stopped after the runs (`pgrep` empty).
+
 ## 4. Known Issues / Unverified Items (Need User Webcam/Mic Check)
+- **V1 UI with a real webcam, real mic, real TTS audio and real hand dwell/grab/swipe/pinch has NOT been human-tested** — all V1 checks above used simulated gesture events, typed voice transcripts and headless Chrome without a camera.
+- The feedback badge (`#toast`) sits centred over the status bar and hides the Mic/Heard chips for 2.6 s (ok/info), 4.2 s (error), 5 s (timer). The badge itself repeats the transcript on errors, but the Heard chip is not visible during that time.
+- At 1280×800 with the Ingredients drawer open and 160 % text, long steps auto-shrink to as low as 0.56× (≈ 90 % effective size) to avoid clipping; the % label still says 160 %.
+- Closure screen still shows the timer hint "Say "Set timer for 5 minutes"" in the top bar (harmless, slightly off-context).
+- `Start_Demo.bat` still points at `index.html` (interim launcher); #4 replaces index.html with the 3-card launcher.
 - `Start_Demo.bat` **not executed on Windows** (would open a server + Chrome on the user's desktop). Unverified: Python detection, the 1.5 s wait, Chrome launch. Expected caveat: a second double-click while the first server window is open makes the new server fail with "port in use"; the browser still opens against the old server.
 - Browser modules must use the `.js` extension (never `.mjs`) because Python's `http.server` on the user's Windows serves `.mjs` as `text/plain`. Teammates' PCs could also have a registry mapping of `.js` → `text/plain`; if a page loads blank with a MIME error in DevTools, that is the cause (fix: a tiny custom server script that forces `text/javascript`).
 - **Real webcam, real microphone and real TTS output are untested** (headless only: fake camera with no hand in view, so no actual cursor/grab/swipe/pinch was produced from live keypoints; thresholds in `DEFAULT_GESTURE_OPTS` are tuned only against synthetic keypoints). Web Speech recognition in Chrome needs Google's online service — offline/VPN-blocked = `error` status.
@@ -97,10 +130,15 @@ Wireframe UI labels worth reusing (same file): Home "Recipes", search placeholde
 14. **Voice parser decisions**: rules are per screen, first match wins. In FOCUS: "go back"/"previous"/"back" = `PREV_STEP` (never exit); "back to overview"/"exit"/"leave cooking"/"stop cooking" = `EXIT_FOCUS`; **"go home"/"home"/"main menu" in FOCUS = `EXIT_FOCUS`** (one level up, so a stray "home" never loses the cooking position); bare "stop"/"close"/"finish" are NOT exit (stop reading / close panel). Timer phrases are tested before bare "pause"/"stop"; "read slower" before "read". In HOME/OVERVIEW "go home" = `GO_HOME`, "back" = `BACK`. `parseDuration` accepts digits and words ("two and a half minutes" = 150000 ms). Unknown input → `UNRECOGNISED` with a hint valid on the current screen.
 15. **Library loading order**: if `window.p5`/`window.ml5` are absent, load local `vendor/p5.min.js` then `vendor/ml5.min.js` (p5 first: ml5 detects p5 at load time); CDN fallback (jsdelivr p5@1.11.13, unpkg ml5@1.4.0) only if vendor fails. The hand model is requested before the p5 instance exists and cached across stop/start; failures map to `model-error` without throwing.
 16. **Browser modules use `.js`**, tests use `.mjs` (Node only) — see Known Issues on Windows MIME.
+17. **View interface**: `js/views/variant${n}_view.js` exports `createView({root, dispatch, helpers})` → `{render(state, vm), destroy()}`. `vm = derive(state, now)` plus `vm.app` (mic/camera status). Views render HTML strings into `root` and never attach their own click handlers for actions — `app.js` owns ONE delegated click handler, and `pointer.js` the hand cursor, both reading the same attributes. Views may keep local DOM-only behaviour (search submit, step fit) and must remove listeners in `destroy()`.
+18. **`data-gesture` conventions**: `data-gesture="<ACTION_TYPE>"` (a `state.js` action) or `data-gesture="app:<cmd>"` (controller command, e.g. `app:mic`, `app:variant`), optional `data-args='<json>'` merged into the action, optional `data-dwell="600"` (default 900 ms). Targets get 12 px invisible hit padding and must be ≥ 56 px. Disabled = `aria-disabled="true"` (still visible, dashed, selecting it dispatches anyway so the reducer explains the no-op) — never `hidden`/`display:none`.
+19. **Watchdog / heartbeat rule**: every agent runs `bash tools/heartbeat.sh "<what now>"` at start, after every commit and at least every ~8 min during long checks (the mount is `noexec`, so always via `bash`); at the end `bash tools/heartbeat.sh "<agent> done, awaiting main agent verification" idle`. The Windows watchdog alerts the user if `.heartbeat` is stale > 15 min while `running`.
+20. **Headless verification recipe**: `python3 -m http.server <free port> --bind 127.0.0.1`; `google-chrome --headless=new --remote-debugging-port=… --user-data-dir=<scratch> --use-fake-ui-for-media-stream`; drive via CDP (`Runtime.evaluate` on `window.TK`, `Input.dispatchKeyEvent` for real keys, `Page.captureScreenshot`); run `await TK.demo.runWalk(1|2|3)` for the scenario checks. Do not `pkill -f` with a pattern that also matches your own shell command.
 
 ## 6. Exact Next Step for Incoming Agent (DO NOT RESTART FROM #1)
-- Resume at: **Sub-Agent #3 (V1 收口)**
-- Immediate command to verify workspace first: `git status && git log -n 5 --oneline`
-- Then `node --test` must still show 38/38 pass.
-- Build: `app.html` (loads `js/` modules as `type="module"`, `.js` only), `css/base.css` (palette + Segoe UI from section 2), **Variant 1** in `js/views/variant1_view.js` (renders `derive(state, now)`; Home → Overview → Focus; cursor overlay; dwell rings per ADR 13; cheat sheet from `COMMANDS_BY_SCREEN`; status strip for camera/mic/TTS statuses; accent edge glow on recognised command), and `js/demo_controls.js` (simulated gesture buttons + typed voice box calling `gesture.simulate()` / `voice.submit()`, keyboard shortcuts).
-- Wiring contract: gesture events → actions per ADR 12; voice `onCommand` → `store.dispatch`; perform reducer `effects` (ADR 4) with `createAudioFeedback()` and `createTTS()`; TTS `onStatus` → `TTS_STATUS`; `TIMER_TICK{now}` every 250 ms; `persistSaved` → localStorage. Call `audio.unlock()` in the first user gesture. Do not change names in `state.js`, `gesture_core.js` or `voice_parser.js`.
+- Resume at: **Sub-Agent #4 (V2)** — V1 is complete (main agent tags `V1` after verifying).
+- Verify first: `git status && git log -n 5 --oneline`; `node --test` must show 38/38; run `bash tools/heartbeat.sh "Sub-Agent #4 start"`.
+- Build **Variants 2 and 3** as `js/views/variant2_view.js` / `variant3_view.js` (+ `css/variant-2-*.css`, `css/variant-3-*.css`) using the same view interface (ADR 17) and `data-gesture` conventions (ADR 18). They must differ **structurally** (layout/navigation model/feedback placement), not just in colour — same `state.js` reducer, voice parser and gesture events. Replace `placeholder_view.js` usage in `app.js` `VARIANTS`.
+- Finish the floating **switcher** (keys 1/2/3, keeps state across switches) and replace `index.html` with a **3-card launcher** (one card per variant → `app.html?variant=n`).
+- Write `Teammate_Vote_Message.txt` (how to run, what each variant tests, how to vote).
+- Verify headless like #3 (ADR 20): both new variants at 1280×800 + 1920×1080, zero app console errors, walkthroughs ①②③ PASS in each variant, screenshots in `screenshots/v2/`, `screenshots/v3/`; update this file; commit + push after each step.
