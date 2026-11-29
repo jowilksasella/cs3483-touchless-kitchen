@@ -17,7 +17,8 @@ body.variant-2 .screen {
   --paper: #FAF6F0;
   --sage: #2F6F5E;
   --sage-light: #DCEBE5;
-  --serif: Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Cambria, serif;
+  /* Latin serif first; CJK: Noto Serif TC / Songti TC if installed, else the Traditional Chinese sans (never thin PMingLiU) */
+  --serif: Georgia, "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Cambria, "Noto Serif TC", "Noto Serif CJK TC", "Songti TC", "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", serif;
   background: var(--paper);
   color: var(--ink);
 }

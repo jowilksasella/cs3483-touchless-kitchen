@@ -9,6 +9,7 @@
 
 import { COMMANDS_BY_SCREEN } from './voice_parser.js';
 import { esc } from './ui_helpers.js';
+import { t, gloss } from './i18n.js';
 
 const EXTRA_VOICE = {
   home: ['Search curry', 'Open tomato and egg'],
@@ -26,63 +27,76 @@ export function initDemoControls(app) {
   let run = null; // {id, abort:boolean}
   const logLines = [];
 
-  // ---------------------------------------------------------------- panel markup
-  panel.innerHTML = `
-    <div class="dc-head"><h2>Dev &amp; simulation</h2>
-      <button class="dc-btn" data-dc="clean" title="Clean screenshot mode [C]">Clean [C]</button>
-      <button class="dc-btn" data-dc="close" title="Close [D]">Close [D]</button></div>
+  // ---------------------------------------------------------------- panel markup (rebuilt on language change)
+  function buildPanel() {
+    const L = (s) => esc(t(s));
+    const walkResult = panel.querySelector('[data-walk-result]')?.textContent ?? '—';
+    panel.innerHTML = `
+    <div class="dc-head"><h2>${t('Dev &amp; simulation')}</h2>
+      <button class="dc-btn" data-dc="clean" title="Clean screenshot mode [C]">${L('Clean [C]')}</button>
+      <button class="dc-btn" data-dc="close" title="Close [D]">${L('Close [D]')}</button></div>
     <div class="dc-tabs" role="tablist">
-      <button role="tab" data-tab="sim" aria-selected="true">Simulate</button>
-      <button role="tab" data-tab="walk" aria-selected="false">Guided walkthroughs</button>
-      <button role="tab" data-tab="status" aria-selected="false">Status</button>
+      <button role="tab" data-tab="sim" aria-selected="true">${L('Simulate')}</button>
+      <button role="tab" data-tab="walk" aria-selected="false">${L('Guided walkthroughs')}</button>
+      <button role="tab" data-tab="status" aria-selected="false">${L('Status')}</button>
     </div>
     <div class="dc-body" data-pane="sim">
-      <h3>Gestures (same path as the camera)</h3>
+      <h3>${L('Gestures (same path as the camera)')}</h3>
       <div class="dc-grid">
-        <button class="dc-btn" data-sim="swipe-left">Swipe left = next [→]</button>
-        <button class="dc-btn" data-sim="swipe-right">Swipe right = back [←]</button>
-        <button class="dc-btn" data-sim="grab">Grab hovered [Enter]</button>
-        <button class="dc-btn" data-sim="release">Release</button>
-        <button class="dc-btn" data-sim="pinch-up">Pinch up = A+ [+]</button>
-        <button class="dc-btn" data-sim="pinch-down">Pinch down = A− [−]</button>
-        <button class="dc-btn" data-sim="mouse-hand">Mouse = hand cursor</button>
-        <button class="dc-btn" data-sim="cursor-hide">Hide cursor</button>
+        <button class="dc-btn" data-sim="swipe-left">${L('Swipe left = next [→]')}</button>
+        <button class="dc-btn" data-sim="swipe-right">${L('Swipe right = back [←]')}</button>
+        <button class="dc-btn" data-sim="grab">${L('Grab hovered [Enter]')}</button>
+        <button class="dc-btn" data-sim="release">${L('Release')}</button>
+        <button class="dc-btn" data-sim="pinch-up">${L('Pinch up = A+ [+]')}</button>
+        <button class="dc-btn" data-sim="pinch-down">${L('Pinch down = A− [−]')}</button>
+        <button class="dc-btn${mouseHand ? ' is-on' : ''}" data-sim="mouse-hand">${L('Mouse = hand cursor')}</button>
+        <button class="dc-btn" data-sim="cursor-hide">${L('Hide cursor')}</button>
       </div>
-      <p class="dc-hint">“Mouse = hand cursor”: move the mouse over the tablet and hold still 0.9 s to dwell-select (0.6 s on Ingredients).</p>
-      <h3>Voice (same parser as the microphone)</h3>
+      <p class="dc-hint">${L('“Mouse = hand cursor”: move the mouse over the tablet and hold still 0.9 s to dwell-select (0.6 s on Ingredients).')}</p>
+      <h3>${L('Voice (same parser as the microphone)')}</h3>
       <form class="dc-voice" data-voice-form>
-        <input name="t" placeholder="Type what the cook says…" autocomplete="off" aria-label="Simulated voice command">
-        <button class="dc-btn" type="submit">Say</button>
+        <input name="t" placeholder="${L('Type what the cook says…')}" autocomplete="off" aria-label="${L('Simulated voice command')}">
+        <button class="dc-btn" type="submit">${L('Say')}</button>
       </form>
       <div class="dc-row" data-voice-chips style="margin-top:6px"></div>
-      <h3>Engines</h3>
+      <h3>${L('Engines')}</h3>
       <div class="dc-row">
-        <button class="dc-btn" data-dc="mic">Mic on/off [V]</button>
-        <button class="dc-btn" data-dc="cam-start">Camera start</button>
-        <button class="dc-btn" data-dc="cam-stop">Camera stop</button>
-        <button class="dc-btn" data-dc="mute">TTS mute</button>
-        <button class="dc-btn" data-dc="reset">Reset demo</button>
+        <button class="dc-btn" data-dc="mic">${L('Mic on/off [V]')}</button>
+        <button class="dc-btn" data-dc="cam-start">${L('Camera start')}</button>
+        <button class="dc-btn" data-dc="cam-stop">${L('Camera stop')}</button>
+        <button class="dc-btn" data-dc="mute">${L('TTS mute')}</button>
+        <button class="dc-btn" data-dc="reset">${L('Reset demo')}</button>
       </div>
-      <p class="dc-hint">Reset clears saved recipes and returns to Home.</p>
+      <p class="dc-hint">${L('Reset clears saved recipes and returns to Home.')}</p>
     </div>
     <div class="dc-body" data-pane="walk" hidden>
       <div class="dc-walk">
-        <button class="dc-btn" data-walk="1"><b>① Full touchless cooking flow</b><span>Dwell a card → voice save → grab Start → swipe steps → Ingredients hot zone → voice timer → pinch text → finish → Exit</span></button>
-        <button class="dc-btn" data-walk="2"><b>② Step-1 swipe-right boundary</b><span>Swipe right on Step 1 stays in Focus and explains; only “Exit” leaves; on Overview swipe right = Home</span></button>
-        <button class="dc-btn" data-walk="3"><b>③ 10-second voice timer</b><span>“Set a timer for 10 seconds” → countdown → ring + spoken alert + pulse (closed loop)</span></button>
-        <button class="dc-btn" data-walk="stop">Stop walkthrough [Esc]</button>
+        <button class="dc-btn" data-walk="1"><b>${L('① Full touchless cooking flow')}</b><span>${L('Dwell a card → voice save → grab Start → swipe steps → Ingredients hot zone → voice timer → pinch text → finish → Exit')}</span></button>
+        <button class="dc-btn" data-walk="2"><b>${L('② Step-1 swipe-right boundary')}</b><span>${L('Swipe right on Step 1 stays in Focus and explains; only “Exit” leaves; on Overview swipe right = Home')}</span></button>
+        <button class="dc-btn" data-walk="3"><b>${L('③ 10-second voice timer')}</b><span>${L('“Set a timer for 10 seconds” → countdown → ring + spoken alert + pulse (closed loop)')}</span></button>
+        <button class="dc-btn" data-walk="stop">${L('Stop walkthrough [Esc]')}</button>
       </div>
-      <p class="dc-hint">The console closes while a walkthrough runs; captions appear at the top.</p>
-      <h3>Last result</h3>
-      <div class="dc-status" data-walk-result>—</div>
+      <p class="dc-hint">${L('The console closes while a walkthrough runs; captions appear at the top.')}</p>
+      <h3>${L('Last result')}</h3>
+      <div class="dc-status" data-walk-result>${esc(walkResult)}</div>
     </div>
     <div class="dc-body" data-pane="status" hidden>
       <div class="dc-status" data-status></div>
-      <h3>Event log</h3>
+      <h3>${L('Event log')}</h3>
       <div class="dc-log" data-log></div>
     </div>`;
+  }
+  buildPanel();
 
   const q = (sel) => panel.querySelector(sel);
+
+  /** Language changed: rebuild the console text, keep tab + toggles + last result. */
+  function relabel() {
+    buildPanel();
+    voiceChips(app.store.getState().screen);
+    selectTab(tab);
+    setOpen(!panel.hidden);
+  }
 
   // ---------------------------------------------------------------- visibility
   function setOpen(open) {
@@ -129,7 +143,7 @@ export function initDemoControls(app) {
   // ---------------------------------------------------------------- voice chips
   function voiceChips(screen) {
     const cmds = [...(COMMANDS_BY_SCREEN[screen] ?? []), ...(EXTRA_VOICE[screen] ?? [])];
-    q('[data-voice-chips]').innerHTML = cmds.map((c) => `<button class="dc-chip" data-say="${esc(c)}">${esc(c)}</button>`).join('');
+    q('[data-voice-chips]').innerHTML = cmds.map((c) => `<button class="dc-chip" data-say="${esc(c)}">${esc(c)}${gloss(c) ? ` <small class="say-gloss">${esc(gloss(c))}</small>` : ''}</button>`).join('');
   }
 
   // ---------------------------------------------------------------- status
@@ -184,7 +198,8 @@ export function initDemoControls(app) {
     }
     refresh();
   });
-  q('[data-voice-form]').addEventListener('submit', (e) => {
+  panel.addEventListener('submit', (e) => { // delegated: the form is rebuilt by relabel()
+    if (!e.target.matches?.('[data-voice-form]')) return;
     e.preventDefault();
     const input = e.target.t;
     if (input.value.trim()) app.submitVoice(input.value);
@@ -224,8 +239,8 @@ export function initDemoControls(app) {
 
   function caption(text, step, total) {
     captionEl.hidden = false;
-    captionEl.innerHTML = `<span class="cap-step">${run ? `Walkthrough ${run.id} · ` : ''}${step}/${total}</span><span>${esc(text)}</span>`
-      + '<button class="cap-stop" type="button">Stop [Esc]</button>';
+    captionEl.innerHTML = `<span class="cap-step">${run ? `${esc(t('Walkthrough {id}', { id: run.id }))} · ` : ''}${step}/${total}</span><span>${esc(t(text))}</span>`
+      + `<button class="cap-stop" type="button">${esc(t('Stop [Esc]'))}</button>`;
     captionEl.querySelector('.cap-stop').onclick = stopWalk;
     app.log.push({ t: Date.now(), kind: 'caption', detail: text });
   }
@@ -414,5 +429,5 @@ export function initDemoControls(app) {
   voiceChips(app.store.getState().screen);
   lastChipScreen = app.store.getState().screen;
 
-  return { toggle, setOpen, toggleClean, refresh, onRender, onLog, runWalk, stopWalk, sim, get running() { return run?.id ?? null; } };
+  return { toggle, setOpen, toggleClean, refresh, relabel, onRender, onLog, runWalk, stopWalk, sim, get running() { return run?.id ?? null; } };
 }

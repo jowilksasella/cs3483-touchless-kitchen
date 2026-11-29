@@ -160,7 +160,8 @@ export function createVoiceEngine({ onInterim, onFinal, onCommand, onStatus, get
 const MAX_CHUNK = 180; // Chrome may cut off long utterances (~15 s); speak sentence chunks.
 
 export function splitForSpeech(text) {
-  const sentences = String(text ?? '').replace(/\s+/g, ' ').trim().split(/(?<=[.!?;:])\s+/);
+  // Latin punctuation needs a following space; Chinese 。！？； ends a sentence on its own.
+  const sentences = String(text ?? '').replace(/\s+/g, ' ').trim().split(/(?<=[.!?;:])\s+|(?<=[。！？；])\s*/);
   const out = [];
   for (const s of sentences) {
     if (!s) continue;
@@ -184,6 +185,7 @@ export function createTTS({ onStatus, lang = 'en-US' } = {}) {
   let muted = false;
   let status = 'idle';
   let voice = null;
+  let zhVoice = null; // zh-HK > zh-TW > zh-CN (null = none installed → caller falls back to English)
   let generation = 0; // invalidates callbacks of cancelled utterances
 
   const report = (s) => {
@@ -201,6 +203,9 @@ export function createTTS({ onStatus, lang = 'en-US' } = {}) {
       || voices.find((v) => norm(v) === 'en-gb')
       || voices.find((v) => norm(v).startsWith('en'))
       || null;
+    zhVoice = ['zh-hk', 'zh-tw', 'zh-cn'].map((l) => voices.find((v) => norm(v) === l)).find(Boolean)
+      || voices.find((v) => /^yue|^zh-hant/.test(norm(v)))
+      || null;
   }
   if (isSupported) {
     pickVoice();
@@ -213,7 +218,15 @@ export function createTTS({ onStatus, lang = 'en-US' } = {}) {
     report(muted ? 'muted' : 'idle');
   }
 
-  function speak(text) {
+  /** Is a Chinese voice installed? (voices may load late: re-checks once) */
+  function hasChinese() {
+    if (!isSupported) return false;
+    if (!zhVoice) pickVoice();
+    return Boolean(zhVoice);
+  }
+
+  /** speak(text) in English; speak(text, {zh:true}) with the Chinese voice (caller checks hasChinese()). */
+  function speak(text, { zh = false } = {}) {
     if (!isSupported) return false;
     generation += 1;
     const gen = generation;
@@ -221,11 +234,12 @@ export function createTTS({ onStatus, lang = 'en-US' } = {}) {
     if (muted) { report('muted'); return false; }
     const chunks = splitForSpeech(text);
     if (!chunks.length) { report('idle'); return false; }
-    if (!voice) pickVoice();
+    if (!voice || (zh && !zhVoice)) pickVoice();
+    const v = zh && zhVoice ? zhVoice : voice;
     chunks.forEach((chunk, i) => {
       const u = new Utter(chunk);
-      u.lang = voice?.lang || lang;
-      if (voice) u.voice = voice;
+      u.lang = v?.lang || (zh ? 'zh-HK' : lang);
+      if (v) u.voice = v;
       u.rate = rate;
       u.pitch = 1;
       u.volume = 1;
@@ -266,9 +280,10 @@ export function createTTS({ onStatus, lang = 'en-US' } = {}) {
   }
 
   return {
-    speak, cancel, pause, resume, setRate, setMuted, isSupported,
+    speak, cancel, pause, resume, setRate, setMuted, isSupported, hasChinese,
     get status() { return status; },
     get rate() { return rate; },
     get voiceName() { return voice?.name ?? null; },
+    get zhVoiceName() { return zhVoice?.name ?? null; },
   };
 }

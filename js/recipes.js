@@ -285,6 +285,101 @@ export const RECIPES = [
   },
 ];
 
+// ------------------------------------------------------------------ Traditional Chinese (written HK usage)
+// Merged onto RECIPES below as nameZh / difficultyZh / tagsZh, ingredient
+// nameZh + qtyZh and step textZh. The English fields stay the canonical ids
+// for voice matching ("open fried rice"), step.ingredients links and timer labels.
+const TAG_ZH = {
+  quick: '快速', rice: '飯類', 'stir-fry': '炒', breakfast: '早餐', sweet: '甜點', vegetarian: '素食',
+  slow: '慢煮', beef: '牛肉', 'one-pot': '一鍋煮', baking: '烘焙', soup: '湯', chicken: '雞肉', 'no-cook': '免煮',
+};
+const DIFFICULTY_ZH = { Easy: '容易', Medium: '中等', Hard: '困難' };
+
+// [name, [ [ingredient, qty], … ] in the same order as English, [step text, …] ]
+const ZH = {
+  'fried-rice': ['蛋炒飯',
+    [['熟飯', '2 碗'], ['雞蛋', '2 隻'], ['豉油', '1 湯匙'], ['葱', '1 條'], ['油', '1 湯匙'], ['鹽', '少許']],
+    ['在碗中把雞蛋加少許鹽打勻。',
+      '大火燒熱鑊，加入 1 湯匙油。',
+      '加入米飯，翻炒 5 分鐘。',
+      '加入豉油拌勻。',
+      '把飯推到一邊，將蛋液倒入空出的一邊。',
+      '待蛋液凝固 30 秒，再炒散拌入飯中。',
+      '把葱切碎，拌入飯中。',
+      '試味，按需要加鹽，趁熱上碟。']],
+  pancakes: ['班戟',
+    [['普通麵粉', '150 克'], ['牛奶', '200 毫升'], ['雞蛋', '1 隻'], ['砂糖', '1 湯匙'], ['泡打粉', '2 茶匙'], ['牛油', '15 克'], ['楓糖漿', '伴食適量']],
+    ['在大碗中混合麵粉、砂糖和泡打粉。',
+      '把雞蛋和牛奶拂勻，倒入乾粉中。',
+      '攪拌至剛好順滑，讓麵糊靜置 5 分鐘。',
+      '以中火在平底鑊中溶化少許牛油。',
+      '倒入一勺麵糊，煎至表面起泡，約 2 分鐘。',
+      '翻面再煎 1 分鐘。',
+      '把班戟疊好，淋上楓糖漿享用。']],
+  'tomato-egg': ['番茄炒蛋',
+    [['番茄', '2 個（中型）'], ['雞蛋', '3 隻'], ['油', '2 湯匙'], ['砂糖', '1 茶匙'], ['鹽', '1/2 茶匙'], ['葱', '1 條']],
+    ['番茄切角，雞蛋加少許鹽打勻。',
+      '燒熱 1 湯匙油，把蛋炒至剛凝固，盛起備用。',
+      '加入餘下的油，把番茄炒 2 分鐘至軟身。',
+      '加入砂糖和餘下的鹽，炒至出汁。',
+      '把炒蛋回鑊，輕手翻拌 30 秒。',
+      '撒上葱花，伴飯享用。']],
+  'beef-stew': ['燉牛肉',
+    [['牛肩肉', '600 克'], ['紅蘿蔔', '2 條'], ['薯仔', '3 個'], ['洋葱', '1 個'], ['番茄膏', '2 湯匙'], ['牛肉清湯', '800 毫升'], ['普通麵粉', '2 湯匙'], ['油', '2 湯匙']],
+    ['把牛肉切成 3 厘米方塊，均勻沾上麵粉。',
+      '以大火用油分批把牛肉煎至上色，約 5 分鐘。',
+      '調低火力，加入洋葱碎炒 3 分鐘。',
+      '拌入番茄膏，再倒入牛肉清湯。',
+      '蓋上鍋蓋，以小火燉 45 分鐘。',
+      '加入切塊的紅蘿蔔和薯仔。',
+      '再燉 25 分鐘，至蔬菜熟軟。',
+      '按口味調味，即可上碟。']],
+  cookies: ['曲奇',
+    [['牛油', '115 克（已軟化）'], ['黃糖', '100 克'], ['雞蛋', '1 隻'], ['雲呢拿香油', '1 茶匙'], ['普通麵粉', '180 克'], ['梳打粉', '1/2 茶匙'], ['朱古力粒', '120 克']],
+    ['把焗爐預熱至 180 °C，在焗盤鋪上烘焙紙。',
+      '把牛油和黃糖打至顏色變淺，約 2 分鐘。',
+      '加入雞蛋和雲呢拿香油拌勻。',
+      '拌入麵粉和梳打粉，至看不見乾粉。',
+      '拌入朱古力粒。',
+      '把麵團分成 12 球放在焗盤上，每球相隔 5 厘米。',
+      '焗 12 分鐘，至邊緣呈金黃色。',
+      '留在焗盤上放涼 5 分鐘，然後才移走。']],
+  'corn-soup': ['粟米湯',
+    [['粟米粒', '1 罐（400 克）'], ['雞湯', '750 毫升'], ['雞蛋', '2 隻'], ['粟粉', '2 湯匙'], ['清水', '3 湯匙'], ['鹽', '1/2 茶匙'], ['白胡椒粉', '少許']],
+    ['在鍋中把雞湯煮滾。',
+      '加入粟米粒，以小火煮 10 分鐘。',
+      '把粟粉與清水調成順滑的粉漿。',
+      '把粉漿拌入湯中，煮 2 分鐘至湯變稠。',
+      '雞蛋打勻，一邊攪拌一邊慢慢倒入，形成蛋花。',
+      '以鹽和白胡椒粉調味，即可享用。']],
+  curry: ['咖哩雞',
+    [['雞髀肉', '500 克'], ['洋葱', '1 個'], ['薯仔', '2 個'], ['紅蘿蔔', '1 條'], ['咖哩磚', '100 克'], ['清水', '700 毫升'], ['油', '1 湯匙']],
+    ['把雞肉、洋葱、薯仔和紅蘿蔔切成一口大小。',
+      '燒熱油，把洋葱炒 3 分鐘至軟身。',
+      '加入雞肉，炒至不再呈粉紅色，約 4 分鐘。',
+      '加入薯仔、紅蘿蔔和清水，煮至沸騰。',
+      '蓋上鍋蓋，以小火煮 15 分鐘，至薯仔熟軟。',
+      '關火，放入咖哩磚，攪拌至完全溶化。',
+      '再以小火煮 5 分鐘，期間不時攪拌。伴飯享用。']],
+  salad: ['沙律',
+    [['生菜', '1 棵'], ['車厘茄', '10 粒'], ['青瓜', '半條'], ['橄欖油', '2 湯匙'], ['檸檬汁', '1 湯匙'], ['蜜糖', '1 茶匙'], ['鹽', '少許']],
+    ['洗淨生菜，用蔬菜脫水器甩乾或用廚房紙吸乾。',
+      '把生菜撕成一口大小。',
+      '車厘茄切半，青瓜切片。',
+      '把橄欖油、檸檬汁、蜜糖和鹽拂勻成沙律醬。',
+      '把蔬菜冷藏 2 分鐘，讓沙律醬稍為靜置。',
+      '上桌前才把所有材料與沙律醬拌勻。']],
+};
+
+for (const r of RECIPES) {
+  const [nameZh, ings, steps] = ZH[r.id];
+  r.nameZh = nameZh;
+  r.difficultyZh = DIFFICULTY_ZH[r.difficulty] ?? r.difficulty;
+  r.tagsZh = r.tags.map((t) => TAG_ZH[t] ?? t);
+  r.ingredients.forEach((ing, i) => { ing.nameZh = ings[i][0]; ing.qtyZh = ings[i][1]; });
+  r.steps.forEach((s, i) => { s.textZh = steps[i]; });
+}
+
 const BY_ID = new Map(RECIPES.map((r) => [r.id, r]));
 
 /** Recipe by id, or null. */
@@ -319,6 +414,14 @@ const HAY = new Map(RECIPES.map((r) => [r.id, haystack(r)]));
  * Empty query returns all recipes. Returns recipe objects in library order.
  */
 export function searchRecipes(query, list = RECIPES) {
+  // Typed Chinese ("蛋", "番茄 雞蛋"): every CJK chunk must appear in the Chinese name/ingredients/tags.
+  const cjk = String(query ?? '').match(/[㐀-鿿豈-﫿]+/g);
+  if (cjk) {
+    return list.filter((r) => {
+      const hay = [r.nameZh, ...(r.tagsZh ?? []), ...r.ingredients.map((i) => i.nameZh)].join('|');
+      return cjk.every((w) => hay.includes(w));
+    });
+  }
   const q = normaliseText(query);
   if (!q) return list.slice();
   const words = q.split(' ').filter((w) => w && w !== 'and');

@@ -19,7 +19,7 @@ import { createStepScroll } from './step_scroll.js';
 const SERIF_KICKERS = ['Tonight', 'Featured'];
 
 export function createView({ root, dispatch, helpers }) {
-  const { esc, icon, gestureAttrs: g, formatClock, formatDuration, COMMANDS_BY_SCREEN, RECIPES, FONT_LEVELS } = helpers;
+  const { esc, icon, gestureAttrs: g, formatClock, formatDuration, COMMANDS_BY_SCREEN, RECIPES, FONT_LEVELS, t: tr, sayCmd, trLabel } = helpers;
   let lastKey = null;
   let last = null; // {state, vm} for local re-renders
   const checked = new Map(); // recipeId -> Set(ingredient name)  (view-local prep checklist)
@@ -32,7 +32,7 @@ export function createView({ root, dispatch, helpers }) {
 
   function shortLabel(label) {
     const m = /Step (\d+)/.exec(label);
-    return m ? `Step ${m[1]}` : label.replace(/ timer$/i, '');
+    return m ? tr('Step {n}', { n: m[1] }) : trLabel(label).replace(/ timer$/i, '').replace(/計時$/, '');
   }
 
   /** "5 min · Step 3" — the duration tells two timers of the same step apart. */
@@ -45,10 +45,11 @@ export function createView({ root, dispatch, helpers }) {
   function timerPill(t) {
     const st = t.done ? 'done' : t.paused ? 'paused' : 'running';
     const action = t.done ? 'TIMER_CANCEL' : t.paused ? 'TIMER_RESUME' : 'TIMER_PAUSE';
-    const verb = t.done ? 'Dismiss' : t.paused ? 'Resume' : 'Pause';
-    const text = t.done ? 'Done' : formatClock(t.remainingMs);
+    const verb = tr(t.done ? 'Dismiss' : t.paused ? 'Resume' : 'Pause');
+    const text = t.done ? tr('Done') : formatClock(t.remainingMs);
+    const label = trLabel(t.label);
     return `<button class="btn v2-timer is-${st}"${g(action, { id: t.id }, { key: `timer:${t.id}` })}
-        title="${esc(t.label)} — ${verb}" aria-label="${esc(t.label)}: ${esc(text)}. ${verb}">
+        title="${esc(label)} — ${verb}" aria-label="${esc(label)}: ${esc(text)}. ${verb}">
       ${icon(t.done ? 'check' : t.paused ? 'pause' : 'timer')}
       <span class="v2-timer-txt"><span class="v2-timer-name">${esc(timerName(t))}</span>
       <span class="v2-timer-clock" data-timer-clock="${esc(t.id)}">${esc(text)}</span></span>
@@ -58,27 +59,28 @@ export function createView({ root, dispatch, helpers }) {
   function timers(vm, max = 2) {
     const ts = vm.activeTimers;
     if (!ts.length) return '';
-    const more = ts.length > max ? `<span class="v2-timer-more">+${ts.length - max} more</span>` : '';
+    const more = ts.length > max ? `<span class="v2-timer-more">${esc(tr('+{n} more', { n: ts.length - max }))}</span>` : '';
     return `<div class="v2-timers">${ts.slice(0, max).map(timerPill).join('')}${more}</div>`;
   }
 
   function sayLine(screen, lead) {
     const cmds = COMMANDS_BY_SCREEN[screen] ?? [];
-    return `<p class="v2-say"><span class="v2-say-lead">${icon('mic')}${esc(lead)}</span>
-      ${cmds.map((c) => `<span class="v2-say-cmd">${esc(c)}</span>`).join('<span class="v2-say-dot" aria-hidden="true">·</span>')}</p>`;
+    return `<p class="v2-say"><span class="v2-say-lead">${icon('mic')}${esc(tr(lead))}</span>
+      ${cmds.map((c) => `<span class="v2-say-cmd">${sayCmd(c)}</span>`).join('<span class="v2-say-dot" aria-hidden="true">·</span>')}</p>`;
   }
 
   function micState(vm) {
     const mic = vm.app?.mic ?? 'idle';
-    if (mic === 'listening') return { cls: 'is-listening', label: 'Listening', sub: 'Speak any command below' };
-    if (mic === 'unsupported') return { cls: 'is-off', label: 'Voice needs Chrome', sub: 'Use gestures or the mouse' };
-    if (mic === 'denied') return { cls: 'is-off', label: 'Mic blocked', sub: 'Allow the microphone in Chrome' };
-    if (mic === 'error') return { cls: 'is-off', label: 'Mic unavailable', sub: 'Select to try again' };
-    return { cls: 'is-idle', label: 'Mic off', sub: 'Select to start listening' };
+    const s = (cls, label, sub) => ({ cls, label: tr(label), sub: tr(sub) });
+    if (mic === 'listening') return s('is-listening', 'Listening', 'Speak any command below');
+    if (mic === 'unsupported') return s('is-off', 'Voice needs Chrome', 'Use gestures or the mouse');
+    if (mic === 'denied') return s('is-off', 'Mic blocked', 'Allow the microphone in Chrome');
+    if (mic === 'error') return s('is-off', 'Mic unavailable', 'Select to try again');
+    return s('is-idle', 'Mic off', 'Select to start listening');
   }
 
   function heardText(vm) {
-    return vm.app?.heard ? `“${vm.app.heard}”` : 'Nothing yet';
+    return vm.app?.heard ? `“${vm.app.heard}”` : tr('Nothing yet');
   }
 
   // ---------------------------------------------------------------- Home
@@ -92,55 +94,58 @@ export function createView({ root, dispatch, helpers }) {
     const pill = (filter, label, ico) => {
       const on = state.filter === filter;
       return `<button class="btn v2-pill${on ? ' is-on' : ''}"${g('SET_FILTER', { filter })} aria-pressed="${on}">
-        ${ico ? icon(ico) : ''}${esc(label)}<span class="v2-pill-n">${counts[filter]}</span></button>`;
+        ${ico ? icon(ico) : ''}${esc(tr(label))}<span class="v2-pill-n">${counts[filter]}</span></button>`;
     };
     const list = vm.visibleRecipes;
     const [feat, ...rest] = list;
+    const min = (m) => esc(tr('{m} min', { m }));
     const featured = feat ? `<button class="v2-feature"${g('OPEN_RECIPE', { id: feat.id })}
-        aria-label="${esc(feat.name)}, ${feat.minutes} minutes${state.saved.includes(feat.id) ? ', saved' : ''}">
+        aria-label="${esc(feat.name)}, ${min(feat.minutes)}${state.saved.includes(feat.id) ? `, ${esc(tr('Saved'))}` : ''}">
         <span class="v2-feature-img">${feat.svg}</span>
         <span class="v2-feature-txt">
-          <span class="v2-kicker">${esc(SERIF_KICKERS[state.filter === 'all' && !state.query ? 0 : 1])} · ${feat.minutes} min${state.saved.includes(feat.id) ? ' · Saved' : ''}</span>
+          <span class="v2-kicker">${esc(tr(SERIF_KICKERS[state.filter === 'all' && !state.query ? 0 : 1]))} · ${min(feat.minutes)}${state.saved.includes(feat.id) ? ` · ${esc(tr('Saved'))}` : ''}</span>
           <span class="v2-feature-name">${esc(feat.name)}</span>
-          <span class="v2-feature-dek">${feat.ingredients.length} ingredients · ${feat.steps.length} steps · ${esc(feat.difficulty)}</span>
+          <span class="v2-feature-dek">${esc(tr('{n} ingredients', { n: feat.ingredients.length }))} · ${esc(tr('{n} steps', { n: feat.steps.length }))} · ${esc(feat.difficulty)}</span>
         </span>
       </button>` : '';
     const rows = rest.map((r) => `<button class="v2-row"${g('OPEN_RECIPE', { id: r.id })}
-        aria-label="${esc(r.name)}, ${r.minutes} minutes${state.saved.includes(r.id) ? ', saved' : ''}">
+        aria-label="${esc(r.name)}, ${min(r.minutes)}${state.saved.includes(r.id) ? `, ${esc(tr('Saved'))}` : ''}">
         <span class="v2-row-img">${r.svg}</span>
         <span class="v2-row-txt"><span class="v2-row-name">${esc(r.name)}</span>
-        <span class="v2-row-meta">${r.minutes} min · ${esc(r.difficulty)}${state.saved.includes(r.id) ? ` · ${icon('star', 'v2-star')}Saved` : ''}</span></span>
+        <span class="v2-row-meta">${min(r.minutes)} · ${esc(r.difficulty)}${state.saved.includes(r.id) ? ` · ${icon('star', 'v2-star')}${esc(tr('Saved'))}` : ''}</span></span>
       </button>`).join('');
-    const emptyWhat = state.query ? `matching “${esc(state.query)}”` : state.filter === 'saved' ? 'saved yet' : 'in this filter';
-    const empty = `<div class="v2-empty"><p class="v2-empty-title">No recipes ${emptyWhat}.</p>
-      <p>Select “All” or say “Show all”. Saved recipes appear here after you say “Save” on a recipe.</p></div>`;
+    const emptyTitle = state.query ? tr('No recipes matching “{q}”.', { q: esc(state.query) })
+      : esc(tr(state.filter === 'saved' ? 'No recipes saved yet.' : 'No recipes in this filter.'));
+    const empty = `<div class="v2-empty"><p class="v2-empty-title">${emptyTitle}</p>
+      <p>${esc(tr('Select “All” or say “Show all”. Saved recipes appear here after you say “Save” on a recipe.'))}</p></div>`;
     const ms = micState(vm);
-    const cmds = COMMANDS_BY_SCREEN.home ?? [];
-    return `<section class="v2-home" aria-label="Home">
+    // zh: each phrase gets a gloss line, so the column fits one phrase fewer ("Bigger" is the A+ button anyway)
+    const cmds = (COMMANDS_BY_SCREEN.home ?? []).filter((c) => !(helpers.isZh() && c === 'Bigger'));
+    return `<section class="v2-home" aria-label="${esc(tr('Home'))}">
       <header class="v2-mast">
-        <div class="v2-mast-txt"><span class="v2-kicker">Touchless Kitchen · Recipe journal</span>
-          <h1>What shall we cook today?</h1></div>
+        <div class="v2-mast-txt"><span class="v2-kicker">${esc(tr('Touchless Kitchen · Recipe journal'))}</span>
+          <h1>${esc(tr('What shall we cook today?'))}</h1></div>
         ${timers(vm, 2)}
       </header>
-      <div class="v2-pills" role="toolbar" aria-label="Filter recipes">
+      <div class="v2-pills" role="toolbar" aria-label="${esc(tr('Filter recipes'))}">
         ${pill('all', 'All')}${pill('quick', 'Quick ≤ 15 min', 'timer')}${pill('saved', 'Saved', 'star')}
         ${state.query ? `<button class="btn v2-pill v2-pill-q"${g('SEARCH', { query: '' })}>${icon('close')}“${esc(state.query)}”</button>` : ''}
         <form class="v2-search" role="search" data-search-form>
           ${icon('search')}<input type="search" name="q" value="${esc(state.query)}" autocomplete="off"
-            placeholder="Search dishes…" aria-label="Search recipes">
+            placeholder="${esc(tr('Search dishes…'))}" aria-label="${esc(tr('Search recipes'))}">
         </form>
       </div>
       <div class="v2-home-body${list.length ? '' : ' is-empty'}${rest.length ? '' : ' no-rest'}">
         ${list.length ? `${featured}<div class="v2-list">${rows}</div>` : empty}
-        <aside class="v2-voice ${ms.cls}" aria-label="Voice">
-          <button class="btn v2-mic"${g('app:mic')} aria-label="Microphone: ${esc(ms.label)}">
+        <aside class="v2-voice ${ms.cls}" aria-label="${esc(tr('Voice'))}">
+          <button class="btn v2-mic"${g('app:mic')} aria-label="${esc(tr('Microphone: {s}', { s: ms.label }))}">
             ${icon('mic')}<span>${esc(ms.label)}</span></button>
           <div class="v2-wave" aria-hidden="true">${'<i></i>'.repeat(9)}</div>
           <p class="v2-voice-sub">${esc(ms.sub)}</p>
-          <div class="v2-heard"><span class="v2-voice-h">Last heard</span>
+          <div class="v2-heard"><span class="v2-voice-h">${esc(tr('Last heard'))}</span>
             <q class="v2-heard-txt${vm.app?.heardInterim ? ' is-interim' : ''}" data-heard>${esc(heardText(vm))}</q></div>
-          <div class="v2-try"><span class="v2-voice-h">Try saying</span>
-            <ul>${cmds.map((c) => `<li>${esc(c)}</li>`).join('')}</ul></div>
+          <div class="v2-try"><span class="v2-voice-h">${esc(tr('Try saying'))}</span>
+            <ul>${cmds.map((c) => `<li>${sayCmd(c)}</li>`).join('')}</ul></div>
         </aside>
       </div>
     </section>`;
@@ -155,36 +160,36 @@ export function createView({ root, dispatch, helpers }) {
     const items = r.ingredients.map((i) => {
       const on = done.has(i.name);
       return `<li><button class="v2-check${on ? ' is-on' : ''}"${g('ui:check', { name: i.name }, { dwell: 600, key: `chk:${r.id}:${i.name}` })}
-        aria-pressed="${on}" aria-label="${esc(i.name)}, ${esc(i.qty)}: ${on ? 'ready' : 'not ready'}">
+        aria-pressed="${on}" aria-label="${esc(i.name)}, ${esc(i.qty)}: ${esc(tr(on ? 'ready' : 'not ready'))}">
         <span class="v2-box" aria-hidden="true">${on ? icon('check') : ''}</span>
         <span class="v2-check-name">${esc(i.name)}</span><span class="v2-check-qty">${esc(i.qty)}</span></button></li>`;
     }).join('');
     const steps = r.steps.map((s, i) => `<li><span class="v2-num">${i + 1}</span><span>${esc(s.text)}</span></li>`).join('');
-    return `<section class="v2-overview" aria-label="Recipe overview">
+    return `<section class="v2-overview" aria-label="${esc(tr('Recipe overview'))}">
       <header class="v2-ov-bar">
-        <button class="btn v2-back"${g('BACK')}>${icon('left')}Recipes</button>
-        <span class="v2-crumb">Recipe journal <i>/</i> ${esc(r.name)}</span>
+        <button class="btn v2-back"${g('BACK')}>${icon('left')}${esc(tr('Recipes'))}</button>
+        <span class="v2-crumb">${esc(tr('Recipe journal'))} <i>/</i> ${esc(r.name)}</span>
         ${timers(vm, 1)}
       </header>
       <div class="v2-ov-body">
         <div class="v2-ov-left">
           <div class="v2-ov-img">${r.svg}</div>
-          <span class="v2-kicker">${r.minutes} min · ${r.servings} servings · ${esc(r.difficulty)}</span>
+          <span class="v2-kicker">${esc(tr('{m} min', { m: r.minutes }))} · ${esc(tr('{s} servings', { s: r.servings }))} · ${esc(r.difficulty)}</span>
           <h1 class="v2-ov-title">${esc(r.name)}</h1>
           <div class="v2-ov-actions">
             <button class="btn v2-save${vm.isSaved ? ' is-on' : ''}"${g('TOGGLE_SAVE')} aria-pressed="${vm.isSaved}">
-              ${icon(vm.isSaved ? 'check' : 'star')}${vm.isSaved ? 'Saved' : 'Save'}</button>
-            <button class="btn v2-start"${g('START_COOKING')}>Start cooking${icon('right')}</button>
+              ${icon(vm.isSaved ? 'check' : 'star')}${esc(tr(vm.isSaved ? 'Saved' : 'Save'))}</button>
+            <button class="btn v2-start"${g('START_COOKING')}>${esc(tr('Start cooking'))}${icon('right')}</button>
           </div>
         </div>
         <div class="v2-ov-right">
-          <section class="v2-prep" aria-label="Prep checklist">
-            <header class="v2-sec-h"><h2>Prep checklist</h2>
-              <span class="v2-prep-count${nDone === r.ingredients.length ? ' is-all' : ''}">${nDone} / ${r.ingredients.length} ready</span></header>
+          <section class="v2-prep" aria-label="${esc(tr('Prep checklist'))}">
+            <header class="v2-sec-h"><h2>${esc(tr('Prep checklist'))}</h2>
+              <span class="v2-prep-count${nDone === r.ingredients.length ? ' is-all' : ''}">${esc(tr('{a} / {b} ready', { a: nDone, b: r.ingredients.length }))}</span></header>
             <ul class="v2-checks">${items}</ul>
           </section>
-          <section class="v2-preview" aria-label="Method preview">
-            <header class="v2-sec-h"><h2>The method</h2><span class="v2-prep-count">${r.steps.length} steps</span></header>
+          <section class="v2-preview" aria-label="${esc(tr('Method preview'))}">
+            <header class="v2-sec-h"><h2>${esc(tr('The method'))}</h2><span class="v2-prep-count">${esc(tr('{n} steps', { n: r.steps.length }))}</span></header>
             <ol class="v2-steps" data-preview>${steps}</ol>
             <p class="v2-more" data-preview-more hidden></p>
           </section>
@@ -206,7 +211,7 @@ export function createView({ root, dispatch, helpers }) {
     while (shown > 1 && ol.scrollHeight > ol.clientHeight + 1) {
       lis[--shown].hidden = true;
       more.hidden = false;
-      more.textContent = `+ ${lis.length - shown} more — one at a time in cooking mode`;
+      more.textContent = tr('+ {n} more — one at a time in cooking mode', { n: lis.length - shown });
     }
   }
 
@@ -217,7 +222,7 @@ export function createView({ root, dispatch, helpers }) {
     for (let i = 0; i < vm.stepCount; i++) {
       const st = vm.completed || i < vm.stepIndex ? 'done' : i === vm.stepIndex ? 'now' : 'todo';
       s += `<button class="v2-seg is-${st}"${g('app:step', { index: i }, { key: `seg:${i}` })}
-        aria-label="Go to step ${i + 1}${st === 'now' ? ' (current)' : ''}"${st === 'now' ? ' aria-current="step"' : ''}>
+        aria-label="${esc(tr('Go to step {n}', { n: i + 1 }))}"${st === 'now' ? ' aria-current="step"' : ''}>
         <span class="v2-seg-bar" aria-hidden="true"></span><span class="v2-seg-n">${st === 'done' ? icon('check') : ''}${i + 1}</span></button>`;
     }
     return `<nav class="v2-segs" aria-label="Steps">${s}</nav>`;
@@ -229,34 +234,34 @@ export function createView({ root, dispatch, helpers }) {
     const done = checked.get(vm.recipe.id) ?? new Set();
     const items = vm.recipe.ingredients.map((i) => `<li class="${here.has(i.name) ? 'is-now' : ''}">
         <span class="v2-dr-name">${done.has(i.name) ? icon('check', 'v2-dr-ok') : ''}${esc(i.name)}</span><span class="v2-dr-qty">${esc(i.qty)}</span></li>`).join('');
-    return `<aside class="drawer v2-drawer" aria-label="Ingredients">
-      <header class="v2-dr-head"><h2>Ingredients</h2>
-        <button class="btn v2-dr-close"${g('CLOSE_INGREDIENTS')} aria-label="Close ingredients">${icon('close')}Close</button></header>
+    return `<aside class="drawer v2-drawer" aria-label="${esc(tr('Ingredients'))}">
+      <header class="v2-dr-head"><h2>${esc(tr('Ingredients'))}</h2>
+        <button class="btn v2-dr-close"${g('CLOSE_INGREDIENTS')} aria-label="${esc(tr('Close ingredients'))}">${icon('close')}${esc(tr('Close'))}</button></header>
       <ul>${items}</ul>
-      <p class="v2-dr-note">${here.size ? '<i></i>Needed for this step' : ''}</p>
+      <p class="v2-dr-note">${here.size ? `<i></i>${esc(tr('Needed for this step'))}` : ''}</p>
     </aside>`;
   }
 
   function ttsBtn(vm) {
     const st = vm.tts.status;
-    if (st === 'speaking') return `<button class="btn v2-util-btn"${g('TTS_PAUSE')}>${icon('pause')}Pause reading</button>`;
-    if (st === 'paused') return `<button class="btn v2-util-btn"${g('TTS_RESUME')}>${icon('play')}Resume</button>`;
-    if (st === 'muted') return `<button class="btn v2-util-btn"${g('TTS_MUTE_TOGGLE')}>${icon('speaker')}Unmute</button>`;
-    return `<button class="btn v2-util-btn"${g('TTS_PLAY')}>${icon('speaker')}Read aloud</button>`;
+    if (st === 'speaking') return `<button class="btn v2-util-btn"${g('TTS_PAUSE')}>${icon('pause')}${esc(tr('Pause reading'))}</button>`;
+    if (st === 'paused') return `<button class="btn v2-util-btn"${g('TTS_RESUME')}>${icon('play')}${esc(tr('Resume'))}</button>`;
+    if (st === 'muted') return `<button class="btn v2-util-btn"${g('TTS_MUTE_TOGGLE')}>${icon('speaker')}${esc(tr('Unmute'))}</button>`;
+    return `<button class="btn v2-util-btn"${g('TTS_PLAY')}>${icon('speaker')}${esc(tr('Read aloud'))}</button>`;
   }
 
   function capsule(vm) {
     const step = vm.step;
-    if (!step.timerSec) return `<div class="v2-capsule is-none">${icon('timer')}<span>No timing on this step</span></div>`;
-    const label = `${vm.recipe.name} · Step ${vm.stepNumber}`;
+    if (!step.timerSec) return `<div class="v2-capsule is-none">${icon('timer')}<span>${esc(tr('No timing on this step'))}</span></div>`;
+    const label = `${vm.recipe.nameEn ?? vm.recipe.name} · Step ${vm.stepNumber}`; // canonical English (matches voice timers)
     const running = vm.activeTimers.find((t) => t.label === label && t.durationMs === step.timerSec * 1000 && !t.done);
     const dur = esc(formatDuration(step.timerSec * 1000));
     if (running) {
-      return `<div class="v2-capsule is-running">${icon('timer')}<span>${dur} timer</span>
+      return `<div class="v2-capsule is-running">${icon('timer')}<span>${esc(tr('{d} timer', { d: formatDuration(step.timerSec * 1000) }))}</span>
         <b data-timer-clock="${esc(running.id)}">${esc(formatClock(running.remainingMs))}</b></div>`;
     }
     return `<button class="btn v2-capsule is-ready"${g('TIMER_ADD', { durationMs: step.timerSec * 1000, label })}>
-      ${icon('timer')}<span>${dur}</span><b>Start timer</b></button>`;
+      ${icon('timer')}<span>${dur}</span><b>${esc(tr('Start timer'))}</b></button>`;
   }
 
   function focus(state, vm) {
@@ -264,40 +269,40 @@ export function createView({ root, dispatch, helpers }) {
     const pct = Math.round(vm.fontScale * 100);
     const open = state.ingredientsOpen;
     const tags = vm.stepIngredients.map((i) => `<span class="v2-tag">${esc(i.name)}${i.qty ? ` <b>${esc(i.qty)}</b>` : ''}</span>`).join('');
-    return `<section class="v2-focus" aria-label="Cooking focus mode">
+    return `<section class="v2-focus" aria-label="${esc(tr('Cooking focus mode'))}">
       <header class="v2-top">
-        <button class="btn v2-exit"${g('EXIT_FOCUS')} aria-label="Exit cooking mode to the overview">${icon('close')}Exit</button>
+        <button class="btn v2-exit"${g('EXIT_FOCUS')} aria-label="${esc(tr('Exit cooking mode to the overview'))}">${icon('close')}${esc(tr('Exit'))}</button>
         ${segments(vm)}
         ${timers(vm, 1)}
       </header>
       <div class="v2-main">
-        <button class="btn v2-rail v2-prev"${g('PREV_STEP')}${vm.canPrev ? '' : ' aria-disabled="true"'} aria-label="Previous step">
-          ${icon('left')}<span>Prev</span></button>
+        <button class="btn v2-rail v2-prev"${g('PREV_STEP')}${vm.canPrev ? '' : ' aria-disabled="true"'} aria-label="${esc(tr('Previous step'))}">
+          ${icon('left')}<span>${esc(tr('Prev'))}</span></button>
         <div class="v2-stage${open ? ' has-drawer' : ''}">
           <article class="v2-card" style="--font-scale:${vm.fontScale}">
             <header class="v2-card-head"><span class="v2-numeral">${vm.stepNumber}</span>
-              <span class="v2-card-kicker">Step ${vm.stepNumber} of ${vm.stepCount}<br><b>${esc(vm.recipe.name)}</b></span></header>
+              <span class="v2-card-kicker">${esc(tr('Step {n} of {total}', { n: vm.stepNumber, total: vm.stepCount }))}<br><b>${esc(vm.recipe.name)}</b></span></header>
             <div class="v2-step-body step-scroll" tabindex="0"><p class="v2-step-text">${esc(vm.step.text)}</p></div>
-            <span class="step-more">More below ${icon('right')}</span>
+            <span class="step-more">${esc(tr('More below'))} ${icon('right')}</span>
             <footer class="v2-band">
-              <div class="v2-band-ings"><span class="v2-band-h">This step</span>${tags || '<span class="v2-band-none">No ingredients — technique only</span>'}</div>
+              <div class="v2-band-ings"><span class="v2-band-h">${esc(tr('This step'))}</span>${tags || `<span class="v2-band-none">${esc(tr('No ingredients — technique only'))}</span>`}</div>
               ${capsule(vm)}
             </footer>
           </article>
           ${drawer(state, vm)}
         </div>
-        <button class="btn v2-rail v2-next"${g('NEXT_STEP')} aria-label="${vm.isLastStep ? 'Finish recipe' : 'Next step'}">
-          ${icon(vm.isLastStep ? 'check' : 'right')}<span>${vm.isLastStep ? 'Finish' : 'Next'}</span></button>
+        <button class="btn v2-rail v2-next"${g('NEXT_STEP')} aria-label="${esc(tr(vm.isLastStep ? 'Finish recipe' : 'Next step'))}">
+          ${icon(vm.isLastStep ? 'check' : 'right')}<span>${esc(tr(vm.isLastStep ? 'Finish' : 'Next'))}</span></button>
       </div>
       <footer class="v2-util">
         <button class="btn v2-util-btn v2-ing${open ? ' is-on' : ''}"${g('TOGGLE_INGREDIENTS', null, { dwell: 600 })} aria-expanded="${open}">
-          ${icon(open ? 'close' : 'list')}Ingredients</button>
+          ${icon(open ? 'close' : 'list')}${esc(tr('Ingredients'))}</button>
         ${ttsBtn(vm)}
-        ${vm.tts.status === 'speaking' || vm.tts.status === 'paused' ? `<button class="btn v2-util-btn"${g('TTS_REPEAT')}>${icon('repeat')}Repeat</button>` : ''}
-        <div class="v2-size" role="group" aria-label="Text size">
-          <button class="btn v2-size-btn"${g('FONT_DOWN')}${state.fontLevel <= 0 ? ' aria-disabled="true"' : ''} aria-label="Smaller text">A−</button>
+        ${vm.tts.status === 'speaking' || vm.tts.status === 'paused' ? `<button class="btn v2-util-btn"${g('TTS_REPEAT')}>${icon('repeat')}${esc(tr('Repeat'))}</button>` : ''}
+        <div class="v2-size" role="group" aria-label="${esc(tr('Text size'))}">
+          <button class="btn v2-size-btn"${g('FONT_DOWN')}${state.fontLevel <= 0 ? ' aria-disabled="true"' : ''} aria-label="${esc(tr('Smaller text'))}">A−</button>
           <span class="v2-size-pct">${pct}%</span>
-          <button class="btn v2-size-btn"${g('FONT_UP')}${state.fontLevel >= FONT_LEVELS.length - 1 ? ' aria-disabled="true"' : ''} aria-label="Bigger text">A+</button>
+          <button class="btn v2-size-btn"${g('FONT_UP')}${state.fontLevel >= FONT_LEVELS.length - 1 ? ' aria-disabled="true"' : ''} aria-label="${esc(tr('Bigger text'))}">A+</button>
         </div>
         ${sayLine('focus', 'Say')}
       </footer>
@@ -305,22 +310,22 @@ export function createView({ root, dispatch, helpers }) {
   }
 
   function closure(state, vm) {
-    return `<section class="v2-focus v2-closure-screen" aria-label="Recipe complete">
+    return `<section class="v2-focus v2-closure-screen" aria-label="${esc(tr('Recipe complete'))}">
       <header class="v2-top">
-        <button class="btn v2-exit"${g('EXIT_FOCUS')}>${icon('close')}Exit</button>
+        <button class="btn v2-exit"${g('EXIT_FOCUS')}>${icon('close')}${esc(tr('Exit'))}</button>
         ${segments(vm)}
         ${timers(vm, 2)}
       </header>
       <article class="v2-closure">
         <div class="v2-closure-img">${vm.recipe.svg}</div>
         <div class="v2-closure-txt">
-          <span class="v2-kicker">All ${vm.stepCount} steps done</span>
-          <h1>Bon appétit — your ${esc(vm.recipe.name)} is ready.</h1>
-          <p>Plate it while it is hot. Say “Exit” for the overview or “Go back” to see the last step again.</p>
+          <span class="v2-kicker">${esc(tr('All {n} steps done', { n: vm.stepCount }))}</span>
+          <h1>${tr('Bon appétit — your {name} is ready.', { name: esc(vm.recipe.name) })}</h1>
+          <p>${esc(tr('Plate it while it is hot. Say “Exit” for the overview or “Go back” to see the last step again.'))}</p>
           <div class="v2-closure-actions">
-            <button class="btn v2-start"${g('EXIT_FOCUS')}>Back to overview${icon('right')}</button>
-            <button class="btn v2-util-btn"${g('PREV_STEP')}>${icon('left')}Last step</button>
-            <button class="btn v2-util-btn"${g('GO_HOME')}>${icon('home')}All recipes</button>
+            <button class="btn v2-start"${g('EXIT_FOCUS')}>${esc(tr('Back to overview'))}${icon('right')}</button>
+            <button class="btn v2-util-btn"${g('PREV_STEP')}>${icon('left')}${esc(tr('Last step'))}</button>
+            <button class="btn v2-util-btn"${g('GO_HOME')}>${icon('home')}${esc(tr('All recipes'))}</button>
           </div>
         </div>
       </article>
@@ -341,7 +346,7 @@ export function createView({ root, dispatch, helpers }) {
 
   function patch(vm) {
     for (const t of vm.activeTimers) {
-      const text = t.done ? 'Done' : formatClock(t.remainingMs);
+      const text = t.done ? tr('Done') : formatClock(t.remainingMs);
       for (const el of root.querySelectorAll(`[data-timer-clock="${t.id}"]`)) if (el.textContent !== text) el.textContent = text;
     }
     const h = root.querySelector('[data-heard]');

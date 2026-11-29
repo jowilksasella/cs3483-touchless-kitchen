@@ -14,7 +14,8 @@
   --accent-light: #FFE8DC;
   --img: #E2E2E2;
   --white: #FFFFFF;
-  --font: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  /* Latin first, then Traditional Chinese fallbacks (Windows / macOS / Android-Linux) */
+  --font: "Segoe UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
   --target-min: 56px;          /* minimum height of every touchless target */
   --radius: 14px;
   --side-w: 200px;
@@ -95,6 +96,7 @@ body.clean .stage { padding-bottom: 16px; }
   position: absolute; inset: 0; display: grid; place-items: center;
   color: #bbb; font-size: 12px;
 }
+html:lang(zh-Hant) .pip:empty::after { content: "鏡頭預覽"; }
 
 /* ------------------------------------------------------------ status bar */
 .status-bar {
@@ -262,6 +264,18 @@ body.clean .stage { padding-bottom: 16px; }
 .switcher button[aria-current="true"] { background: var(--dark); color: var(--white); }
 .switcher button:hover { color: var(--ink); background: var(--fill); }
 .switcher button[aria-current="true"]:hover { background: var(--dark); color: var(--white); }
+.switcher .sw-sep { width: 1px; height: 26px; background: #d6d6d6; margin: 0 2px; }
+.switcher .sw-lang { display: flex; gap: 2px; }
+.switcher .sw-lang button { padding: 8px 12px; font-weight: 600; }
+.switcher .sw-lang button[aria-pressed="true"] { background: var(--accent); color: var(--white); }
+.switcher .sw-lang button[aria-pressed="true"]:hover { background: var(--accent); color: var(--white); }
+
+/* ------------------------------------------------------------ i18n: Chinese gloss after an English voice command */
+.say-gloss { margin-left: .35em; font-size: .86em; font-weight: 500; font-style: normal; opacity: .78; white-space: nowrap; }
+.say-en { white-space: nowrap; }
+.dc-chip .say-gloss { margin-left: .25em; }
+/* CJK text never uses synthetic italics or wide tracking */
+:lang(zh-Hant) em, :lang(zh-Hant) i { font-style: normal; }
 
 /* ------------------------------------------------------------ walkthrough caption */
 .caption {

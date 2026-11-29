@@ -7,6 +7,7 @@
 import { COMMANDS_BY_SCREEN } from './voice_parser.js';
 import { RECIPES, getRecipe } from './recipes.js';
 import { FONT_LEVELS, formatDuration } from './state.js';
+import { t, gloss, trLabel, trDuration, isZh } from './i18n.js';
 
 /** Escape text for HTML element content and double-quoted attributes. */
 export function esc(v) {
@@ -66,8 +67,21 @@ export function icon(name, cls = '') {
   return `<svg class="ico ${cls}" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${body}</svg>`;
 }
 
+/**
+ * One voice command for a cheat sheet. English mode: as before (`quote` adds “ ”).
+ * Chinese mode: always the English phrase in quotes (it is what the user says —
+ * recognition stays en-US) followed by a short Chinese gloss.
+ */
+export function sayCmd(cmd, { quote = false } = {}) {
+  const g = gloss(cmd);
+  if (!g) return quote ? `“${esc(cmd)}”` : esc(cmd);
+  return `<span class="say-en">“${esc(cmd)}”</span><span class="say-gloss" lang="zh-Hant">${esc(g)}</span>`;
+}
+
 /** The helpers object every view receives (app.js adds a few runtime getters). */
 export const baseHelpers = Object.freeze({
-  esc, formatClock, formatDuration, gestureAttrs, icon,
+  esc, formatClock, gestureAttrs, icon,
+  formatDuration: (ms) => trDuration(formatDuration(ms)),
   COMMANDS_BY_SCREEN, RECIPES, getRecipe, FONT_LEVELS,
+  t, sayCmd, trLabel, isZh,
 });

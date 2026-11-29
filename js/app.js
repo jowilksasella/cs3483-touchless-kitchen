@@ -18,6 +18,10 @@ import { createGestureEngine } from './gesture_engine.js';
 import { createPointer } from './pointer.js';
 import { baseHelpers, icon, esc } from './ui_helpers.js';
 import { initDemoControls } from './demo_controls.js';
+import {
+  LANG_KEY, detectLang, setLang, getLang, htmlLang, t, trMsg, speechZh, localizeRecipe, localizeIngredient,
+} from './i18n.js';
+import { getRecipe } from './recipes.js';
 
 /** Variant registry. All three stylesheets are linked in app.html (each is
  *  scoped under .vN / body.variant-N), so switching is instant and in place:
@@ -32,9 +36,28 @@ const SAVED_KEY = 'touchlessKitchen.saved.v1';
 const TICK_MS = 250;
 const params = new URLSearchParams(location.search);
 
+// ------------------------------------------------------------------ language (default zh; ?lang= / localStorage)
+function safeStorage() { try { return window.localStorage; } catch { return null; } }
+setLang(detectLang(location.search, safeStorage()));
+document.documentElement.lang = htmlLang();
+
 // ------------------------------------------------------------------ DOM
 const $ = (id) => document.getElementById(id);
 const body = document.body;
+
+/** Static app.html text marked data-i18n (innerHTML) / data-i18n-attr="aria-label" — the English original is the key. */
+function applyStatic() {
+  for (const el of document.querySelectorAll('[data-i18n]')) {
+    el.dataset.i18nEn ??= el.innerHTML.trim();
+    el.innerHTML = t(el.dataset.i18nEn);
+  }
+  for (const el of document.querySelectorAll('[data-i18n-attr]')) {
+    const attr = el.dataset.i18nAttr;
+    el.dataset.i18nAttrEn ??= el.getAttribute(attr) ?? '';
+    el.setAttribute(attr, t(el.dataset.i18nAttrEn));
+  }
+}
+applyStatic();
 const screenEl = $('screen');
 const viewRoot = $('view-root');
 const edgeEl = $('edge');
@@ -142,7 +165,15 @@ function onState(state, action) {
 function runEffect(fx, state) {
   switch (fx.kind) {
     case 'sound': audio.play(fx.name); note('sound', fx.name); break;
-    case 'speak': tts.setRate(state.tts.rate); tts.speak(fx.text); note('speak', fx.text); break;
+    case 'speak': {
+      tts.setRate(state.tts.rate);
+      // zh mode: Chinese text with a zh-HK/zh-TW/zh-CN voice; no Chinese voice installed → English text + voice.
+      const zh = getLang() === 'zh' && tts.hasChinese() ? speechZh(fx.text, getRecipe(state.recipeId)) : null;
+      tts.speak(zh ?? fx.text, { zh: Boolean(zh) });
+      note('speak', fx.text); // log keeps the canonical English effect text (walkthrough checks)
+      if (zh) note('speak-zh', zh);
+      break;
+    }
     case 'cancelSpeech': tts.cancel(); break;
     case 'pauseSpeech': tts.pause(); break;
     case 'resumeSpeech': tts.resume(); break;
@@ -167,8 +198,8 @@ function showFeedback(fb, action) {
 
   toastEl.hidden = false;
   toastEl.dataset.kind = kind;
-  toastEl.innerHTML = `${icon(ICON[kind] ?? 'info')}<span class="toast-msg">${esc(fb.message)}</span>`
-    + (SRC[fb.source] && fb.source !== 'system' ? `<span class="toast-src">${SRC[fb.source]}</span>` : '');
+  toastEl.innerHTML = `${icon(ICON[kind] ?? 'info')}<span class="toast-msg">${esc(trMsg(fb.message))}</span>`
+    + (SRC[fb.source] && fb.source !== 'system' ? `<span class="toast-src">${esc(t(SRC[fb.source]))}</span>` : '');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { toastEl.hidden = true; }, kind === 'error' ? 4200 : kind === 'timer' ? 5000 : 2600);
   note('feedback', `${kind}: ${fb.message}`);
@@ -199,12 +230,14 @@ function setChip(el, state, text, title = '') {
   el.title = title || text;
 }
 function updateChips() {
-  setChip(chips.camera, appStatus.camera, CAMERA_TEXT[appStatus.camera] ?? `Camera: ${appStatus.camera}`, appStatus.cameraMsg);
-  setChip(chips.mic, appStatus.mic, MIC_TEXT[appStatus.mic] ?? `Mic: ${appStatus.mic}`, appStatus.micMsg);
+  setChip(chips.camera, appStatus.camera, CAMERA_TEXT[appStatus.camera] ? t(CAMERA_TEXT[appStatus.camera]) : `Camera: ${appStatus.camera}`, t(appStatus.cameraMsg));
+  setChip(chips.mic, appStatus.mic, MIC_TEXT[appStatus.mic] ? t(MIC_TEXT[appStatus.mic]) : `Mic: ${appStatus.mic}`, appStatus.micMsg);
   const st = store?.getState().tts.status ?? 'idle';
-  setChip(chips.tts, st, TTS_TEXT[st] ?? st);
+  setChip(chips.tts, st, TTS_TEXT[st] ? t(TTS_TEXT[st]) : st);
   chips.heard.classList.toggle('is-interim', appStatus.heardInterim);
-  chips.heard.querySelector('.txt').textContent = appStatus.heard ? `Heard: “${appStatus.heard}”` : 'Heard: —';
+  chips.heard.querySelector('.txt').textContent = appStatus.heard ? t('Heard: “{h}”', { h: appStatus.heard }) : t('Heard: —');
+  const keys = $('chip-keys')?.querySelector('.txt');
+  if (keys) keys.textContent = t('[D] dev · [C] clean');
 }
 function setHeard(text, interim) {
   appStatus.heard = text;
@@ -323,9 +356,18 @@ const helpers = Object.freeze({
   get app() { return { ...appStatus, variant: variant.n }; },
 });
 
+/** derive() + language: views receive recipes/steps/ingredients already in the UI language
+ *  (recipe.nameEn stays English so timer labels built by views match voice-built ones). */
 function vmFor(state) {
+  const vm = derive(state, Date.now());
+  const recipe = localizeRecipe(vm.recipe);
   return {
-    ...derive(state, Date.now()),
+    ...vm,
+    recipe,
+    step: vm.step && recipe ? recipe.steps[vm.stepIndex] : vm.step,
+    stepIngredients: vm.stepIngredients.map((i) => localizeIngredient(vm.recipe, i)),
+    visibleRecipes: vm.visibleRecipes.map(localizeRecipe),
+    lang: getLang(),
     app: { mic: appStatus.mic, camera: appStatus.camera, heard: appStatus.heard, heardInterim: appStatus.heardInterim, variant: variant.n },
   };
 }
@@ -360,8 +402,9 @@ async function switchVariant(n) {
   view = mod.createView({ root: viewRoot, dispatch: (a) => dispatch(a, 'touch'), helpers, variant: v });
   const p = new URLSearchParams(location.search);
   p.set('variant', String(v.n));
+  p.set('lang', getLang());
   history.replaceState(null, '', `${location.pathname}?${p}`);
-  document.title = `Touchless Kitchen — ${v.name}`;
+  document.title = `${t('Touchless Kitchen')} — ${t(v.name)}`;
   renderSwitcher();
   render();
   demo?.refresh?.();
@@ -373,17 +416,37 @@ function renderSwitcher() {
   const i = ns.indexOf(variant.n);
   const prev = ns[(i - 1 + ns.length) % ns.length];
   const next = ns[(i + 1) % ns.length];
-  sw.innerHTML = `<span class="sw-label">Design</span>`
-    + `<button type="button" class="sw-step" data-variant="${prev}" title="Previous design" aria-label="Previous design">‹</button>`
+  const lang = getLang();
+  sw.innerHTML = `<span class="sw-label">${esc(t('Design'))}</span>`
+    + `<button type="button" class="sw-step" data-variant="${prev}" title="${esc(t('Previous design'))}" aria-label="${esc(t('Previous design'))}">‹</button>`
     + Object.values(VARIANTS).map((v) =>
-      `<button type="button" data-variant="${v.n}" aria-current="${v.n === variant.n}" title="${esc(v.name)} — key ${v.n}">`
-      + `<kbd>${v.n}</kbd>${esc(v.short)}</button>`).join('')
-    + `<button type="button" class="sw-step" data-variant="${next}" title="Next design" aria-label="Next design">›</button>`;
+      `<button type="button" data-variant="${v.n}" aria-current="${v.n === variant.n}" title="${esc(t(v.name))} — key ${v.n}">`
+      + `<kbd>${v.n}</kbd>${esc(t(v.short))}</button>`).join('')
+    + `<button type="button" class="sw-step" data-variant="${next}" title="${esc(t('Next design'))}" aria-label="${esc(t('Next design'))}">›</button>`
+    + `<span class="sw-sep" aria-hidden="true"></span>`
+    + `<span class="sw-lang" role="group" aria-label="${esc(t('Language'))}">`
+    + `<button type="button" data-lang="zh" lang="zh-Hant" aria-pressed="${lang === 'zh'}">中文</button>`
+    + `<button type="button" data-lang="en" lang="en" aria-pressed="${lang === 'en'}">EN</button></span>`;
 }
 $('switcher').addEventListener('click', (e) => {
+  const l = e.target.closest('button[data-lang]');
+  if (l) { setLanguage(l.dataset.lang); return; }
   const b = e.target.closest('button[data-variant]');
   if (b) switchVariant(b.dataset.variant);
 });
+
+/** Switch UI language in place: store, timers, step and variant are kept; the view is rebuilt. */
+async function setLanguage(l) {
+  if (l === getLang()) return;
+  setLang(l);
+  try { safeStorage()?.setItem(LANG_KEY, getLang()); } catch { /* private mode */ }
+  document.documentElement.lang = htmlLang();
+  applyStatic();
+  demo?.relabel?.();
+  await switchVariant(variant.n); // fresh view (resets its render cache) + switcher + URL + title
+  updateChips();
+  note('lang', getLang());
+}
 
 // ------------------------------------------------------------------ timers
 setInterval(() => {
@@ -427,7 +490,7 @@ function resetAll() {
   tts.cancel();
   makeStore([]);
   render();
-  showFeedback({ kind: 'info', message: 'Demo reset — saved recipes cleared', source: 'system' });
+  showFeedback({ kind: 'info', message: 'Demo reset — saved recipes cleared', source: 'system' }); // trMsg translates
 }
 
 // ------------------------------------------------------------------ boot
@@ -443,10 +506,12 @@ const app = {
   submitVoice: (text) => voice.submit(text),
   toggleVoice,
   switchVariant,
+  setLanguage,
+  get lang() { return getLang(); },
   resetAll,
   startCamera: () => (gesture ? gesture.start() : startCamera()),
   stopCamera: () => gesture?.stop(),
-  get status() { return { ...appStatus, variant: variant.n, ttsSupported: tts.isSupported, ttsVoice: tts.voiceName, voiceSupported: voice.isSupported }; },
+  get status() { return { ...appStatus, variant: variant.n, lang: getLang(), ttsSupported: tts.isSupported, ttsVoice: tts.voiceName, ttsZhVoice: tts.zhVoiceName, voiceSupported: voice.isSupported }; },
   log,
   screenEl,
   VARIANTS,

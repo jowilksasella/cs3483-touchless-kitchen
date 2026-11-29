@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Ccircle cx=%278%27 cy=%278%27 r=%277%27 fill=%27%23D9480F%27/%3E%3C/svg%3E">
-  <title>Touchless Kitchen</title>
+  <title>免觸控廚房 Touchless Kitchen</title>
   <link rel="stylesheet" href="css/base.css">
   <link rel="stylesheet" href="css/variant-1-v3.css">
   <link rel="stylesheet" href="css/variant-2-editorial.css">
@@ -18,7 +18,7 @@
         <div class="screen" id="screen">
           <main id="view-root" class="view-root"></main>
 
-          <footer class="status-bar" id="status-bar" aria-label="Input status">
+          <footer class="status-bar" id="status-bar" aria-label="Input status" data-i18n-attr="aria-label">
             <span class="chip" id="chip-camera" data-state="loading"><i class="dot"></i><span class="txt">Camera: starting…</span></span>
             <span class="chip" id="chip-mic" data-state="idle"><i class="dot"></i><span class="txt">Mic: click or press a key to start</span></span>
             <span class="chip chip-heard" id="chip-heard"><span class="txt">Heard: —</span></span>
@@ -34,18 +34,18 @@
 
     <aside class="side" aria-label="Camera and gestures">
       <section class="legend" id="legend">
-        <h2>Hands-free controls</h2>
+        <h2 data-i18n>Hands-free controls</h2>
         <ul>
-          <li><b>Point</b> to move the orange cursor</li>
-          <li><b>Hold still 0.9 s</b> to select <span>(0.6 s for Ingredients)</span></li>
-          <li><b>Close hand</b> (grab) to select now</li>
-          <li><b>Swipe left</b> = next step</li>
-          <li><b>Swipe right</b> = back / previous</li>
-          <li><b>Pinch &amp; move up/down</b> = text size</li>
-          <li><b>Speak</b> any command shown under “Say”</li>
+          <li data-i18n><b>Point</b> to move the orange cursor</li>
+          <li data-i18n><b>Hold still 0.9 s</b> to select <span>(0.6 s for Ingredients)</span></li>
+          <li data-i18n><b>Close hand</b> (grab) to select now</li>
+          <li data-i18n><b>Swipe left</b> = next step</li>
+          <li data-i18n><b>Swipe right</b> = back / previous</li>
+          <li data-i18n><b>Pinch &amp; move up/down</b> = text size</li>
+          <li data-i18n><b>Speak</b> any command shown under “Say”</li>
         </ul>
       </section>
-      <div class="pip" id="pip" aria-label="Camera preview"></div>
+      <div class="pip" id="pip" aria-label="Camera preview" data-i18n-attr="aria-label"></div>
     </aside>
   </div>
 
@@ -62,7 +62,7 @@
   <div class="caption" id="caption" hidden role="status" aria-live="polite"></div>
   <div class="dev-console" id="dev-console" hidden></div>
 
-  <noscript><p class="noscript">This prototype needs JavaScript. Start it with Start_Demo.bat (not by double-clicking the html file).</p></noscript>
+  <noscript><p class="noscript">此原型需要 JavaScript。請用 Chrome 打開網上示範連結（或離線時執行 Start_Demo.bat）。This prototype needs JavaScript: open the online demo link in Chrome (offline: run Start_Demo.bat).</p></noscript>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

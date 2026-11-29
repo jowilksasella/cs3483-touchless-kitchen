@@ -1,0 +1,346 @@
+// Touchless Kitchen Interface — i18n (Traditional Chinese 繁體書面語 + English).
+//
+// PURE module (no DOM at import time; Node-testable):
+//   - lang: ?lang=zh|en  →  localStorage 'touchlessKitchen.lang'  →  default 'zh'
+//   - t(english, params): UI strings are keyed by their English text, so a
+//     missing translation silently falls back to English.
+//   - trMsg(message): translates state.js / voice_parser.js feedback messages
+//     in the UI layer (state.js stays pure and English; tests unchanged).
+//   - speechZh(text, recipe): Chinese text for a state.js `speak` effect.
+//   - localizeRecipe(r): recipe copy with Chinese name/ingredients/steps for views
+//     (English kept as nameEn / nameEn on ingredients: timer labels stay canonical).
+// Voice recognition stays en-US: spoken commands are always English.
+
+import { RECIPES } from './recipes.js';
+
+export const LANGS = Object.freeze(['zh', 'en']);
+export const LANG_KEY = 'touchlessKitchen.lang';
+export const DEFAULT_LANG = 'zh';
+
+let current = DEFAULT_LANG;
+
+/** ?lang= wins, then saved choice, then zh. `storage` may be null or throw. */
+export function detectLang(search = '', storage = null) {
+  try {
+    const q = new URLSearchParams(search).get('lang');
+    if (LANGS.includes(q)) return q;
+  } catch { /* ignore */ }
+  try {
+    const s = storage?.getItem(LANG_KEY);
+    if (LANGS.includes(s)) return s;
+  } catch { /* private mode */ }
+  return DEFAULT_LANG;
+}
+
+export function setLang(l) { current = LANGS.includes(l) ? l : DEFAULT_LANG; return current; }
+export function getLang() { return current; }
+export const isZh = () => current === 'zh';
+export const htmlLang = (l = current) => (l === 'zh' ? 'zh-Hant' : 'en');
+
+// ------------------------------------------------------------------ UI dictionary (English key → 繁體中文)
+export const ZH = {
+  // screens / common
+  'Home': '主頁', 'Recipe overview': '食譜概覽', 'Cooking focus mode': '烹調專注模式', 'Recipe complete': '食譜完成',
+  'Voice commands': '語音指令', 'Say': '說', 'Recipes': '食譜', 'Back': '返回', 'Save': '收藏', 'Saved': '已收藏',
+  'Ingredients': '材料', 'Steps': '步驟', 'Start cooking': '開始烹調', 'Exit': '離開', 'Close': '關閉',
+  'Prev': '上一步', 'Next': '下一步', 'Finish': '完成', 'Repeat': '重讀', 'Resume': '繼續', 'Pause': '暫停',
+  'Unmute': '取消靜音', 'Read step': '朗讀步驟', 'Read aloud': '朗讀', 'Read': '朗讀', 'Pause reading': '暫停朗讀',
+  'Dismiss': '關閉', 'Done!': '完成！', 'Done': '完成', 'DONE': '完成', 'Text size': '字體大小',
+  'Smaller text': '縮小字體', 'Bigger text': '放大字體', 'Last step': '回到最後一步', 'Back to overview': '返回概覽',
+  'All recipes': '全部食譜', 'Show all': '顯示全部', 'Clear search': '清除搜尋', 'Search recipes': '搜尋食譜',
+  'More below': '下方還有', 'Step {n}': '第 {n} 步', 'STEP {n}': '第 {n} 步', 'Step {n} of {total}': '第 {n} 步／共 {total} 步',
+  'of {total}': '共 {total} 步', '{n} of {total}': '{n} / {total}', 'All {n} steps done': '已完成全部 {n} 個步驟',
+  '{m} min': '{m} 分鐘', '{s} servings': '{s} 人份', '({n} steps)': '（共 {n} 步）', '{n} steps': '{n} 個步驟',
+  '{n} ingredients': '{n} 種材料', 'Saved ({n})': '收藏（{n}）', 'Microphone: {s}': '麥克風：{s}',
+  'Listening': '聆聽中', 'No mic': '沒有麥克風', 'Mic off': '麥克風關閉', 'Mic': '麥克風',
+  'Say {cmd}': '說 {cmd}', '{d} timer': '{d}計時', 'Start {d} timer': '開始 {d}計時', 'Start {d}': '開始 {d}',
+  'Start timer': '開始計時', 'Step timer running': '步驟計時中', '{d} step {n}': '{d} · 第 {n} 步', '+{n} more': '另有 {n} 個',
+  'Go to step {n}': '前往第 {n} 步', 'Next step': '下一步', 'Previous step': '上一步', 'Finish recipe': '完成食譜',
+  'Exit cooking mode to the overview': '離開烹調模式，返回概覽', 'Close ingredients': '關閉材料',
+  // V1
+  'matching “{q}”': '符合「{q}」', 'quick (15 min or less)': '快速（15 分鐘或以內）', 'saved': '已收藏',
+  'No recipes {what}.': '沒有食譜（{what}）。', 'Say “Show all” or try “Search curry”.': '說 “Show all”，或試說 “Search curry”。',
+  'Search a dish …   or say “Search curry”': '搜尋菜式…　或說 “Search curry”', 'Showing {a} of {b} · {what}': '顯示 {a} / {b} 個 · {what}',
+  'Point at a card, hold or grab': '指向食譜卡，停留或握拳', 'Swipe right = back': '向右揮手 = 返回',
+  'Highlighted = needed for this step': '已標示 = 此步驟需要', 'Ingredients for this step:': '此步驟材料：',
+  'Swipe left = next · right = back': '向左揮手 = 下一步 · 向右 = 返回',
+  'Enjoy your {name}! All {n} steps done.': '請享用{name}！已完成全部 {n} 個步驟。', 'Say “Exit” for the overview': '說 “Exit” 返回概覽',
+  // V2
+  'Tonight': '今晚推介', 'Featured': '精選', 'Speak any command below': '說出下列任何一個指令', 'Voice needs Chrome': '語音需使用 Chrome',
+  'Use gestures or the mouse': '請改用手勢或滑鼠', 'Mic blocked': '麥克風被封鎖', 'Allow the microphone in Chrome': '請在 Chrome 允許使用麥克風',
+  'Mic unavailable': '麥克風無法使用', 'Select to try again': '選擇以重試', 'Select to start listening': '選擇以開始聆聽', 'Nothing yet': '暫未聽到',
+  'No recipes matching “{q}”.': '沒有符合「{q}」的食譜。', 'No recipes saved yet.': '尚未收藏任何食譜。', 'No recipes in this filter.': '此篩選下沒有食譜。',
+  'Select “All” or say “Show all”. Saved recipes appear here after you say “Save” on a recipe.': '選擇「全部」或說 “Show all”。在食譜頁說 “Save” 後，收藏的食譜會在此顯示。',
+  'Touchless Kitchen · Recipe journal': '免觸控廚房 · 食譜誌', 'What shall we cook today?': '今天煮甚麼好？', 'Filter recipes': '篩選食譜',
+  'All': '全部', 'Quick ≤ 15 min': '快速 ≤ 15 分鐘', 'Search dishes…': '搜尋菜式…', 'Voice': '語音', 'Last heard': '最近聽到', 'Try saying': '試說',
+  'Recipe journal': '食譜誌', 'ready': '已備妥', 'not ready': '未備妥', 'Prep checklist': '備料清單', '{a} / {b} ready': '已備 {a} / {b}',
+  'The method': '做法', 'Method preview': '做法預覽', '+ {n} more — one at a time in cooking mode': '＋另有 {n} 步 — 烹調模式中逐步顯示',
+  'No timing on this step': '此步驟無需計時', 'Needed for this step': '此步驟需要', 'This step': '此步驟',
+  'No ingredients — technique only': '無需材料 — 純技巧步驟', 'Bon appétit — your {name} is ready.': '請慢用 — 你的{name}已經完成。',
+  'Plate it while it is hot. Say “Exit” for the overview or “Go back” to see the last step again.': '趁熱上碟。說 “Exit” 返回概覽，或說 “Go back” 再看最後一步。',
+  // V3
+  'Standard': '標準', 'Large': '大字', 'Senior XL': '長者特大', 'Text': '字體', 'Grab': '握拳', 'Text size presets': '字體大小預設',
+  'No recipes match “{q}”.': '沒有符合「{q}」的食譜。', 'No recipes here.': '這裡沒有食譜。', 'Select “All recipes” or say “Show all”.': '選擇「全部食譜」或說 “Show all”。',
+  'Clear “{q}”': '清除「{q}」', 'Voice muted': '語音已靜音', 'Voice on': '語音開啟', 'Point + hold 0.9 s': '指向並停留 0.9 秒', 'select': '選擇',
+  'Close hand': '握拳', 'select now': '立即選擇', 'Swipe right': '向右揮手', 'back': '返回', 'Swipe left': '向左揮手', 'next': '下一步',
+  'Pinch + move': '捏合並移動', 'text size': '字體大小', '+ {n} more steps — shown one at a time when cooking': '＋另有 {n} 步 — 烹調時逐步顯示',
+  'Now': '現在', 'No timer': '無計時', 'this step': '此步驟', 'Uses': '使用', 'Enjoy your {name}. All {n} steps are done.': '請享用{name}。全部 {n} 個步驟已完成。',
+  // app chrome: chips, toast sources, switcher, legend
+  'Camera: starting…': '鏡頭：啟動中…', 'Camera: show your hand': '鏡頭：請舉起手', 'Camera: hand detected': '鏡頭：已偵測到手',
+  'Camera: not found': '鏡頭：找不到', 'Camera: blocked': '鏡頭：已被封鎖', 'Camera: hand model failed': '鏡頭：手部模型載入失敗', 'Camera: off': '鏡頭：關閉',
+  'Mic: off (click to start)': '麥克風：關閉（點擊啟動）', 'Mic: listening': '麥克風：聆聽中', 'Mic: unavailable': '麥克風：無法使用',
+  'Mic: blocked': '麥克風：已被封鎖', 'Mic: needs Chrome': '麥克風：需使用 Chrome', 'Mic: click or press a key to start': '麥克風：點擊或按任意鍵啟動',
+  'Voice: on': '朗讀：開啟', 'Voice: reading': '朗讀：朗讀中', 'Voice: paused': '朗讀：已暫停', 'Voice: muted': '朗讀：已靜音',
+  'Heard: “{h}”': '聽到：「{h}」', 'Heard: —': '聽到：—', '[D] dev · [C] clean': '[D] 開發 · [C] 簡潔',
+  'Gesture': '手勢', 'Simulated': '模擬', 'Touch': '觸控', 'System': '系統', 'Design': '設計', 'Language': '語言',
+  'Previous design': '上一個設計', 'Next design': '下一個設計', 'Touchless Kitchen': '免觸控廚房', 'Input status': '輸入狀態',
+  'Swiss Kitchen Minimal': '瑞士廚房極簡', 'Culinary Editorial Flow': '烹飪雜誌流', 'High-Contrast Accessibility Studio': '高對比無障礙工作室',
+  'Swiss Minimal': '瑞士極簡', 'Editorial Flow': '雜誌流', 'Accessibility Studio': '無障礙工作室',
+  'Hands-free controls': '免觸控操作', 'Camera preview': '鏡頭預覽',
+  '<b>Point</b> to move the orange cursor': '<b>指向</b>：移動橙色游標',
+  '<b>Hold still 0.9 s</b> to select <span>(0.6 s for Ingredients)</span>': '<b>停留 0.9 秒</b>：選擇 <span>（材料按鈕 0.6 秒）</span>',
+  '<b>Close hand</b> (grab) to select now': '<b>握拳</b>：立即選擇',
+  '<b>Swipe left</b> = next step': '<b>向左揮手</b> = 下一步',
+  '<b>Swipe right</b> = back / previous': '<b>向右揮手</b> = 返回／上一步',
+  '<b>Pinch &amp; move up/down</b> = text size': '<b>捏合並上下移動</b> = 字體大小',
+  '<b>Speak</b> any command shown under “Say”': '<b>說出</b>「說」旁列出的英文指令',
+  'Camera disabled by ?camera=0 — use mouse or [D] simulation': '已用 ?camera=0 停用鏡頭 — 請用滑鼠或 [D] 模擬',
+  'Demo reset — saved recipes cleared': '示範已重設 — 已清除收藏',
+  // dev console + walkthroughs
+  'Dev &amp; simulation': '開發與模擬', 'Clean [C]': '簡潔 [C]', 'Close [D]': '關閉 [D]', 'Simulate': '模擬', 'Guided walkthroughs': '導覽示範',
+  'Status': '狀態', 'Gestures (same path as the camera)': '手勢（與鏡頭相同路徑）', 'Swipe left = next [→]': '向左揮手 = 下一步 [→]',
+  'Swipe right = back [←]': '向右揮手 = 返回 [←]', 'Grab hovered [Enter]': '握拳選擇 [Enter]', 'Release': '放開',
+  'Pinch up = A+ [+]': '捏合向上 = A+ [+]', 'Pinch down = A− [−]': '捏合向下 = A− [−]', 'Mouse = hand cursor': '滑鼠 = 手部游標',
+  'Hide cursor': '隱藏游標',
+  '“Mouse = hand cursor”: move the mouse over the tablet and hold still 0.9 s to dwell-select (0.6 s on Ingredients).': '「滑鼠 = 手部游標」：把滑鼠移到平板上並停留 0.9 秒即可選擇（材料按鈕 0.6 秒）。',
+  'Voice (same parser as the microphone)': '語音（與麥克風相同的解析器）', 'Type what the cook says…': '輸入廚師說的英文指令…',
+  'Simulated voice command': '模擬語音指令', 'Engines': '引擎', 'Mic on/off [V]': '麥克風開／關 [V]', 'Camera start': '啟動鏡頭',
+  'Camera stop': '停止鏡頭', 'TTS mute': '朗讀靜音', 'Reset demo': '重設示範', 'Reset clears saved recipes and returns to Home.': '重設會清除收藏並返回主頁。',
+  '① Full touchless cooking flow': '① 完整免觸控烹調流程',
+  'Dwell a card → voice save → grab Start → swipe steps → Ingredients hot zone → voice timer → pinch text → finish → Exit': '停留選卡 → 語音收藏 → 握拳開始 → 揮手換步 → 材料熱區 → 語音計時 → 捏合調字 → 完成 → 離開',
+  '② Step-1 swipe-right boundary': '② 第 1 步向右揮手的邊界',
+  'Swipe right on Step 1 stays in Focus and explains; only “Exit” leaves; on Overview swipe right = Home': '在第 1 步向右揮手會留在烹調模式並作說明；只有 “Exit” 才會離開；在概覽頁向右揮手 = 主頁',
+  '③ 10-second voice timer': '③ 10 秒語音計時',
+  '“Set a timer for 10 seconds” → countdown → ring + spoken alert + pulse (closed loop)': '“Set a timer for 10 seconds” → 倒數 → 鈴聲 + 語音提示 + 閃動（閉環回饋）',
+  'Stop walkthrough [Esc]': '停止導覽 [Esc]', 'The console closes while a walkthrough runs; captions appear at the top.': '導覽進行時控制台會關閉，字幕顯示在頂部。',
+  'Last result': '上次結果', 'Event log': '事件記錄', 'Walkthrough {id}': '導覽 {id}', 'Stop [Esc]': '停止 [Esc]',
+  'Home. Hands are messy, so the cook points at “Fried Rice” and holds still for 0.9 s — the orange ring fills and selects (dwell).': '主頁。雙手沾滿食材，廚師指向「蛋炒飯」並停留 0.9 秒 — 橙色圓環填滿即選中（停留選擇）。',
+  'Voice: “Save this recipe”. Edge glow + chime confirm it; the Save button turns to “Saved”.': '語音：“Save this recipe”。邊框發光加提示音確認；「收藏」按鈕變成「已收藏」。',
+  'Point at “Start cooking” and close the hand (grab) — selects instantly, no waiting.': '指向「開始烹調」並握拳 — 即時選擇，無需等待。',
+  'Swipe left = next step (twice). The step is read aloud each time.': '向左揮手 = 下一步（兩次）。每次都會朗讀該步驟。',
+  'Hover the Ingredients hot zone for just 0.6 s — the drawer opens without blocking the step (modeless).': '在「材料」熱區停留 0.6 秒 — 材料面板打開，但不會遮擋步驟（非模態）。',
+  'Voice: “Set timer for 5 minutes”. The timer appears top-right and keeps running in every screen.': '語音：“Set timer for 5 minutes”。計時器顯示在右上角，切換畫面亦會繼續運行。',
+  'Pinch and move up = bigger text, readable from the worktop.': '捏合並向上移動 = 放大字體，在工作枱前也看得清楚。',
+  'Voice: “Close ingredients”, then “Next step” to the end of the recipe.': '語音：“Close ingredients”，然後用 “Next step” 一直做到最後一步。',
+  'Recipe complete. Voice: “Exit” returns to the overview (one level up).': '食譜完成。語音 “Exit” 返回概覽（上一層）。',
+  'Done — the whole recipe was cooked without touching the screen.': '完成 — 整個食譜由頭到尾都無需觸碰螢幕。',
+  'Voice: “Open fried rice”, then “Start cooking” → Step 1 of 8.': '語音：“Open fried rice”，再說 “Start cooking” → 第 1 步／共 8 步。',
+  'Swipe right on Step 1. It does NOT leave cooking mode — the badge explains: “Already at step 1 — say Exit”.': '在第 1 步向右揮手，不會離開烹調模式 — 提示會說明：「已在第 1 步 — 說 Exit」。',
+  '“Prev” stays visible but disabled (dashed). Grabbing it gives the same explanation instead of silence.': '「上一步」仍然顯示但已停用（虛線）。對它握拳會得到相同說明，而不是毫無反應。',
+  'Only an explicit “Exit” leaves cooking mode.': '只有明確說 “Exit” 才會離開烹調模式。',
+  'On the Overview, swipe right = Back to Home.': '在概覽頁向右揮手 = 返回主頁。',
+  'Done — swipe right means “back” everywhere, but never throws away the cooking position.': '完成 — 向右揮手在任何地方都代表「返回」，但不會丟失烹調進度。',
+  'Voice: “Set a timer for 10 seconds”.': '語音：“Set a timer for 10 seconds”。',
+  'The countdown runs top-right while cooking continues — “Next step”.': '倒數在右上角進行，烹調繼續 — “Next step”。',
+  'Time is up: a ring, a spoken “Timer finished…”, an orange pulse on the timer and the screen edge.': '時間到：鈴聲、語音「計時完成…」，計時器和螢幕邊框亦會閃橙色。',
+  'Voice: “Cancel timer” dismisses it.': '語音 “Cancel timer” 即可關閉。',
+  'Done — a closed loop: speak → see the countdown → hear and see the alert.': '完成 — 閉環回饋：說出指令 → 看到倒數 → 聽到並看到提示。',
+};
+
+/** Translate a UI string (English key) and fill {placeholders}. */
+export function t(en, params) {
+  let s = current === 'zh' && Object.prototype.hasOwnProperty.call(ZH, en) ? ZH[en] : en;
+  if (params) s = s.replace(/\{(\w+)\}/g, (m, k) => (k in params ? String(params[k]) : m));
+  return s;
+}
+
+// ------------------------------------------------------------------ voice command glosses (cheat sheets)
+export const GLOSS = {
+  'Open fried rice': '打開蛋炒飯', 'Search egg': '搜尋雞蛋', 'Quick recipes': '快速食譜', 'Saved recipes': '已收藏食譜',
+  'Show all': '顯示全部', 'Bigger': '放大字體', 'Start cooking': '開始烹調', 'Save': '收藏', 'Read aloud': '朗讀',
+  'Back': '返回', 'Go home': '回主頁', 'Next step': '下一步', 'Go back': '上一步', 'Repeat': '重讀', 'Ingredients': '材料',
+  'Set timer for 5 minutes': '計時 5 分鐘', 'Pause': '暫停', 'Resume': '繼續', 'Exit': '離開',
+  'Search curry': '搜尋咖哩', 'Open tomato and egg': '打開番茄炒蛋', 'Save this recipe': '收藏此食譜', 'Start the recipe': '開始食譜',
+  'Set a timer for 10 seconds': '計時 10 秒', 'Show ingredients': '顯示材料', 'Close ingredients': '關閉材料',
+  'Read slower': '放慢朗讀', 'Cancel timer': '取消計時', 'Banana phone': '無效指令測試',
+};
+export const gloss = (cmd) => (current === 'zh' ? GLOSS[cmd] ?? '' : '');
+
+// ------------------------------------------------------------------ recipes
+const BY_NAME = new Map(RECIPES.map((r) => [r.name.toLowerCase(), r]));
+/** English dish name → Chinese (zh mode), unchanged otherwise / when unknown. */
+export function dishName(en) {
+  if (current !== 'zh') return en;
+  return BY_NAME.get(String(en).toLowerCase())?.nameZh ?? en;
+}
+
+const zhCache = new Map();
+/** View copy of a recipe in the current language (English copies keep nameEn too). */
+export function localizeRecipe(r) {
+  if (!r) return r;
+  if (current !== 'zh') return r.nameEn ? r : Object.assign(r, { nameEn: r.name });
+  if (zhCache.has(r.id)) return zhCache.get(r.id);
+  const ingZh = new Map(r.ingredients.map((i) => [i.name, i.nameZh ?? i.name]));
+  const z = {
+    ...r,
+    name: r.nameZh ?? r.name,
+    nameEn: r.name,
+    difficulty: r.difficultyZh ?? r.difficulty,
+    ingredients: r.ingredients.map((i) => ({ ...i, name: i.nameZh ?? i.name, qty: i.qtyZh ?? i.qty, nameEn: i.name })),
+    steps: r.steps.map((s) => ({ ...s, text: s.textZh ?? s.text, ingredients: s.ingredients.map((n) => ingZh.get(n) ?? n) })),
+  };
+  zhCache.set(r.id, z);
+  return z;
+}
+/** {name, qty} ingredient entry (from derive().stepIngredients) → current language. */
+export function localizeIngredient(recipe, ing) {
+  if (current !== 'zh' || !recipe) return ing;
+  const src = recipe.ingredients.find((i) => i.name === ing.name || i.nameEn === ing.name);
+  return src ? { ...ing, name: src.nameZh ?? src.name, qty: src.qtyZh ?? ing.qty } : ing;
+}
+
+// ------------------------------------------------------------------ durations / timer labels
+/** "5 min 30 s" / "1 h" → "5 分鐘 30 秒" (zh); unchanged in en. */
+export function trDuration(s) {
+  if (current !== 'zh') return s;
+  return String(s).replace(/(\d+)\s*h\b/g, '$1 小時').replace(/(\d+)\s*min\b/g, '$1 分鐘').replace(/(\d+)\s*s\b/g, '$1 秒');
+}
+/** Timer labels are canonical English ("Fried Rice · Step 3", "2 min timer"); display them in zh. */
+export function trLabel(label) {
+  if (current !== 'zh') return label;
+  let m = /^(.+) · Step (\d+)$/.exec(label);
+  if (m) return `${dishName(m[1])} · 第 ${m[2]} 步`;
+  m = /^(.+) timer$/i.exec(label);
+  if (m) return `${trDuration(m[1])}計時`;
+  return trDuration(label);
+}
+
+// ------------------------------------------------------------------ feedback messages (state.js + parser hints)
+const FILTER_ZH = { all: '全部食譜', quick: '快速食譜', saved: '已收藏食譜' };
+const RATE_ZH = { slow: '慢', fast: '快', normal: '正常' };
+/** `"A", "B" or "C"` → `"A"、"B" 或 "C"` (commands stay English). */
+const list = (s) => s.replace(/", "/g, '"、"').replace(/" or "/g, '" 或 "').replace(/", or "/g, '" 或 "');
+
+const RULES = [
+  [/^Step (\d+) of (\d+)$/, (m) => `第 ${m[1]} 步／共 ${m[2]} 步`],
+  [/^Recipe not found\. (.*)$/, (m) => `找不到食譜。${trMsg(m[1])}`],
+  [/^Didn't catch "(.*)"\. (.*)$/s, (m) => `聽不明白「${m[1]}」。${trMsg(m[2])}`],
+  [/^Not recognised\. (.*)$/s, (m) => `無法辨認。${trMsg(m[1])}`],
+  [/^No dish called "(.*)"\. (.*)$/s, (m) => `沒有名為「${m[1]}」的菜式。${trMsg(m[2])}`],
+  [/^Point at a recipe card and grab, or say (".*")$/, (m) => `指向食譜卡並握拳，或說 ${m[1]}`],
+  [/^Say ("Start cooking"), or swipe right to go back$/, (m) => `說 ${m[1]}，或向右揮手返回`],
+  [/^Say "Search" and a dish, e\.g\. (".*")$/, (m) => `說 "Search" 加菜名，例如 ${m[1]}`],
+  [/^Say a length, e\.g\. (".*")$/, (m) => `請說出時間長度，例如 ${m[1]}`],
+  [/^Say ("Start cooking") first, then (.*)$/, (m) => `請先說 ${m[1]}，再說 ${list(m[2])}`],
+  [/^Say ("Exit") to leave cooking mode first$/, (m) => `請先說 ${m[1]} 離開烹調模式`],
+  [/^Say ("Exit") to leave cooking mode before searching$/, (m) => `搜尋前請先說 ${m[1]} 離開烹調模式`],
+  [/^Open a recipe and say ("Start cooking") first$/, (m) => `請先打開食譜，再說 ${m[1]}`],
+  [/^Open a recipe first, e\.g\. (?:say )?(".*")$/, (m) => `請先打開食譜，例如說 ${m[1]}`],
+  [/^Open a recipe first, then say (".*")$/, (m) => `請先打開食譜，再說 ${m[1]}`],
+  [/^Open a recipe first$/, () => '請先打開食譜'],
+  [/^Say (".*")$/, (m) => `說 ${list(m[1])}`],
+  [/^Try (".*")$/, (m) => `試說 ${list(m[1])}`],
+  [/^Opened (.+)$/, (m) => `已打開${dishName(m[1])}`],
+  [/^Already on Home$/, () => '已在主頁'],
+  [/^Home$/, () => '主頁'],
+  [/^Already cooking\. Say (".*") to continue$/, (m) => `正在烹調中。說 ${m[1]} 繼續`],
+  [/^Not in cooking mode$/, () => '目前不在烹調模式'],
+  [/^Back to overview$/, () => '返回概覽'],
+  [/^Recipe already complete\. Say (".*") to return to overview$/, (m) => `食譜已完成。說 ${m[1]} 返回概覽`],
+  [/^Recipe complete$/, () => '食譜完成'],
+  [/^Already at step 1 — say (".*") to return to overview$/, (m) => `已在第 1 步 — 說 ${m[1]} 返回概覽`],
+  [/^Unknown swipe direction$/, () => '無法辨認揮手方向'],
+  [/^Swipe right to go back, or say (".*")$/, (m) => `向右揮手返回，或說 ${m[1]}`],
+  [/^Swipes work inside a recipe\. Point at a card and grab to open it$/, () => '揮手只在食譜內有效。指向食譜卡並握拳即可打開'],
+  [/^(.+) is already saved$/, (m) => `${dishName(m[1])}已在收藏中`],
+  [/^(.+) is not in Saved$/, (m) => `${dishName(m[1])}不在收藏中`],
+  [/^Removed (.+) from Saved$/, (m) => `已從收藏移除${dishName(m[1])}`],
+  [/^Saved (.+)$/, (m) => `已收藏${dishName(m[1])}`],
+  [/^Showing all recipes$/, () => '顯示全部食譜'],
+  [/^No recipes match "(.*)"\. Try (".*")$/, (m) => `沒有符合「${m[1]}」的食譜。試說 ${m[2]}`],
+  [/^(\d+) recipes? match "(.*)"$/, (m) => `${m[1]} 個食譜符合「${m[2]}」`],
+  [/^Unknown filter$/, () => '無法辨認篩選條件'],
+  [/^Already showing (all|quick|saved)$/, (m) => `已在顯示${FILTER_ZH[m[1]]}`],
+  [/^Showing quick recipes \(15 min or less\)$/, () => '顯示快速食譜（15 分鐘或以內）'],
+  [/^Showing saved recipes$/, () => '顯示已收藏食譜'],
+  [/^Ingredients already open$/, () => '材料清單已打開'],
+  [/^Ingredients already closed$/, () => '材料清單已關閉'],
+  [/^Ingredients$/, () => '材料'],
+  [/^Ingredients closed$/, () => '已關閉材料清單'],
+  [/^Unknown text size$/, () => '無法辨認字體大小'],
+  [/^Text is already at the largest size$/, () => '字體已是最大'],
+  [/^Text is already at the smallest size$/, () => '字體已是最小'],
+  [/^Text size unchanged$/, () => '字體大小不變'],
+  [/^Text size (\d+)%$/, (m) => `字體大小 ${m[1]}%`],
+  [/^Timer length not understood\. Try (".*")$/, (m) => `聽不明白計時長度。試說 ${m[1]}`],
+  [/^Timer needs the current time$/, () => '計時器需要目前時間'],
+  [/^Timer set: (.+?) — (.+)$/, (m) => `已設定計時：${trDuration(m[1])} — ${trLabel(m[2])}`],
+  [/^Timer finished: (.+)$/, (m) => `計時完成：${trLabel(m[1])}`],
+  [/^No running timer to pause$/, () => '沒有正在運行的計時器'],
+  [/^No paused timer to resume$/, () => '沒有已暫停的計時器'],
+  [/^No timer to cancel$/, () => '沒有可取消的計時器'],
+  [/^Timer paused$/, () => '計時器已暫停'],
+  [/^Timer resumed$/, () => '計時器已繼續'],
+  [/^Timer cancelled$/, () => '計時器已取消'],
+  [/^(\d+) timers paused$/, (m) => `已暫停 ${m[1]} 個計時器`],
+  [/^(\d+) timers resumed$/, (m) => `已繼續 ${m[1]} 個計時器`],
+  [/^(\d+) timers cancelled$/, (m) => `已取消 ${m[1]} 個計時器`],
+  [/^Voice is muted\. Say (".*") to hear steps$/, (m) => `語音已靜音。說 ${m[1]} 收聽步驟`],
+  [/^Voice is muted\. Say (".*") first$/, (m) => `語音已靜音。請先說 ${m[1]}`],
+  [/^Voice is muted$/, () => '語音已靜音'],
+  [/^Nothing to read here\. Open a recipe first$/, () => '這裡沒有可朗讀的內容。請先打開食譜'],
+  [/^Nothing is being read$/, () => '目前沒有朗讀'],
+  [/^Reading paused$/, () => '朗讀已暫停'],
+  [/^Reading resumed$/, () => '繼續朗讀'],
+  [/^Reading$/, () => '朗讀中'],
+  [/^Repeating$/, () => '重新朗讀'],
+  [/^Already reading$/, () => '正在朗讀'],
+  [/^Stopped reading$/, () => '已停止朗讀'],
+  [/^Voice on$/, () => '語音已開啟'],
+  [/^Voice muted$/, () => '語音已靜音'],
+  [/^Unknown reading speed$/, () => '無法辨認朗讀速度'],
+  [/^Reading speed unchanged$/, () => '朗讀速度不變'],
+  [/^Reading speed: (slow|fast|normal)$/, (m) => `朗讀速度：${RATE_ZH[m[1]]}`],
+  [/^Demo reset$/, () => '示範已重設'],
+  [/^Demo reset — saved recipes cleared$/, () => '示範已重設 — 已清除收藏'],
+];
+
+/** Translate one feedback message (zh mode). Unknown text is returned unchanged (English). */
+export function trMsg(message) {
+  const s = String(message ?? '');
+  if (current !== 'zh') return s;
+  for (const [re, fn] of RULES) {
+    const m = re.exec(s);
+    if (m) return fn(m);
+  }
+  return s;
+}
+
+// ------------------------------------------------------------------ speech (state.js `speak` effects)
+/**
+ * Chinese text for a `speak` effect, or null if there is no translation.
+ * `recipe` = the current recipe (raw RECIPES entry) for step text lookup.
+ */
+export function speechZh(text, recipe) {
+  const s = String(text ?? '');
+  let m = /^Step (\d+) of (\d+)\. ([\s\S]*)$/.exec(s);
+  if (m) {
+    const step = recipe?.steps?.[Number(m[1]) - 1];
+    return `第 ${m[1]} 步，共 ${m[2]} 步。${step?.textZh ?? m[3]}`;
+  }
+  m = /^Recipe complete\. Enjoy your (.+?)! Say "Exit" to return to the overview\.$/.exec(s);
+  if (m) return `食譜完成。請享用${zhDish(m[1])}！說 Exit 返回概覽。`;
+  m = /^Recipe complete\. Enjoy your (.+?)!$/.exec(s);
+  if (m) return `食譜完成。請享用${zhDish(m[1])}！`;
+  m = /^(.+)\. (\d+) minutes, (\d+) servings\. Say "Start cooking" to begin\.$/.exec(s);
+  if (m) return `${zhDish(m[1])}。${m[2]} 分鐘，${m[3]} 人份。說 Start cooking 開始。`;
+  m = /^Timer finished for (.+)$/.exec(s);
+  if (m) return `計時完成：${zhLabel(m[1])}。`;
+  return null;
+}
+const zhDish = (en) => BY_NAME.get(String(en).toLowerCase())?.nameZh ?? en;
+function zhLabel(label) {
+  const prev = current;
+  current = 'zh';
+  try { return trLabel(label); } finally { current = prev; }
+}
