@@ -282,8 +282,8 @@ export function createView({ root, dispatch, helpers }) {
     if (!body || !card) return;
     let fit = 1;
     card.style.setProperty('--fit', '1');
-    for (let i = 0; i < 12 && body.scrollHeight > body.clientHeight + 1; i++) {
-      fit = Math.round((fit - 0.06) * 100) / 100;
+    for (let i = 0; i < 16 && body.scrollHeight > body.clientHeight + 1; i++) {
+      fit = Math.round((fit - 0.04) * 100) / 100;
       card.style.setProperty('--fit', String(fit));
     }
     card.dataset.fit = String(fit);
