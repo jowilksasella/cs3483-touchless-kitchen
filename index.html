@@ -1,24 +1,33 @@
 <!doctype html>
-<html lang="en">
+<html lang="zh-Hant" data-lang="zh">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Ccircle cx=%278%27 cy=%278%27 r=%277%27 fill=%27%23D9480F%27/%3E%3C/svg%3E">
-  <title>Touchless Kitchen — Compare 3 Designs</title>
+  <title>免觸控廚房 — 比較 3 個設計 | Touchless Kitchen — Compare 3 Designs</title>
   <style>
     :root { --ink:#222222; --sub:#555555; --fill:#F1F1F1; --line:#C4C4C4; --dark:#333333; --accent:#D9480F; --card:#FFFFFF; }
     * { box-sizing: border-box; }
-    body { margin:0; background:var(--fill); color:var(--ink); font-family:"Segoe UI", system-ui, sans-serif; line-height:1.5; text-align:left; }
+    body { margin:0; background:var(--fill); color:var(--ink); line-height:1.55; text-align:left;
+           font-family:"Segoe UI", "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", "Noto Sans CJK TC", system-ui, sans-serif; }
+    /* language blocks: zh is shown by default (also without JavaScript) */
+    html[data-lang="zh"] [lang="en"]:not(html):not(.lang-btn), html[data-lang="en"] [lang="zh-Hant"]:not(html):not(.lang-btn) { display:none !important; }
     .wrap { max-width:1320px; margin:0 auto; padding:32px 24px 40px; }
-    header h1 { margin:0 0 8px; font-size:30px; line-height:1.2; }
+    .top { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
+    header h1 { margin:0 0 8px; font-size:30px; line-height:1.25; }
     header p { margin:0; max-width:900px; color:var(--sub); font-size:16px; }
+    .langs { display:flex; flex:none; gap:4px; padding:4px; background:var(--card); border:1px solid var(--line); border-radius:24px; }
+    .lang-btn { min-height:44px; min-width:56px; padding:0 14px; border:0; border-radius:20px; background:transparent; color:var(--sub);
+                font:inherit; font-weight:700; font-size:16px; cursor:pointer; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; }
+    .lang-btn[aria-pressed="true"] { background:var(--accent); color:#fff; }
     .cards { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:20px; margin:26px 0 24px; }
     .card { display:flex; flex-direction:column; background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
     .thumb { display:block; aspect-ratio:16 / 10; background:#E2E2E2; border-bottom:1px solid var(--line); }
     .thumb img { display:block; width:100%; height:100%; object-fit:cover; object-position:top left; }
     .body { display:flex; flex-direction:column; flex:1; padding:18px 20px 20px; }
     .tag { margin:0 0 2px; font-size:13px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--sub); }
-    .card h2 { margin:0 0 12px; font-size:21px; line-height:1.25; }
+    .card h2 { margin:0 0 12px; font-size:21px; line-height:1.3; }
+    .card h2 small { display:block; font-size:14px; font-weight:600; color:var(--sub); }
     .card h3 { margin:14px 0 6px; font-size:14px; letter-spacing:.04em; text-transform:uppercase; color:var(--sub); }
     .card ul { margin:0; padding-left:20px; }
     .card li { margin:0 0 6px; }
@@ -26,7 +35,7 @@
     .open { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:56px; margin-top:auto; padding:0 22px;
             border-radius:12px; background:var(--dark); color:#fff; text-decoration:none; font-size:18px; font-weight:700; }
     .spacer { flex:1; min-height:16px; }
-    .open:hover, .open:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+    .open:hover, .open:focus-visible, .lang-btn:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
     .howto { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px 24px; }
     .howto h2 { margin:0 0 10px; font-size:20px; }
     .howto ol { margin:0; padding-left:22px; }
@@ -34,83 +43,139 @@
     kbd { font-family:inherit; font-weight:700; background:var(--fill); border:1px solid var(--line); border-radius:5px; padding:0 6px; }
     code { font-family:Consolas, monospace; font-size:.95em; }
     @media (max-width: 1080px) { .cards { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
-    @media (max-width: 720px)  { .cards { grid-template-columns:1fr; } .wrap { padding:22px 16px 32px; } header h1 { font-size:25px; } }
+    @media (max-width: 720px)  { .cards { grid-template-columns:1fr; } .wrap { padding:22px 16px 32px; } header h1 { font-size:25px; } .top { flex-direction:column-reverse; } }
   </style>
 </head>
 <body>
   <div class="wrap">
-    <header>
-      <h1>Touchless Kitchen Interface — compare 3 designs</h1>
-      <p>CS3483 prototype for cooking hands-free with hand gestures (webcam) and English voice commands. All three variants share the same recipes,
-        state logic, voice parser and gesture engine; they differ in <b>layout, navigation model and feedback placement</b>, not just colour.
-        Open each one, try Home → Overview → Focus, and judge the structure.</p>
-    </header>
+    <div class="top">
+      <header>
+        <h1><span lang="zh-Hant">免觸控廚房介面 — 比較 3 個設計</span><span lang="en">Touchless Kitchen Interface — compare 3 designs</span></h1>
+        <p lang="zh-Hant">CS3483 原型：煮食時用手勢（網絡鏡頭）和英文語音指令免觸控操作。三個方案共用相同的食譜、狀態邏輯、語音解析器和手勢引擎；
+          分別在於<b>版面、導航模式和回饋位置</b>，而不只是顏色。請逐一打開，試走 主頁 → 食譜概覽 → 烹調模式，再比較結構。</p>
+        <p lang="en">CS3483 prototype for cooking hands-free with hand gestures (webcam) and English voice commands. All three variants share the same recipes,
+          state logic, voice parser and gesture engine; they differ in <b>layout, navigation model and feedback placement</b>, not just colour.
+          Open each one, try Home → Overview → Focus, and judge the structure.</p>
+      </header>
+      <div class="langs" role="group" aria-label="語言 Language">
+        <a class="lang-btn" href="?lang=zh" data-lang="zh" lang="zh-Hant" aria-pressed="true">中文</a>
+        <a class="lang-btn" href="?lang=en" data-lang="en" lang="en" aria-pressed="false">EN</a>
+      </div>
+    </div>
 
     <section class="cards" aria-label="Design variants">
       <article class="card">
-        <a class="thumb" href="app.html?variant=1" tabindex="-1" aria-hidden="true"><img src="screenshots/v2/variant1_focus.png" alt="" width="1280" height="800"></a>
+        <a class="thumb" href="app.html?variant=1" tabindex="-1" aria-hidden="true"><img lang="zh-Hant" src="screenshots/zh/variant1_focus.png" alt="" width="1280" height="800"><img lang="en" src="screenshots/v2/variant1_focus.png" alt="" width="1280" height="800" loading="lazy"></a>
         <div class="body">
-          <p class="tag">Variant 1</p>
-          <h2>Swiss Kitchen Minimal</h2>
-          <h3>Structure</h3>
-          <ul>
+          <p class="tag"><span lang="zh-Hant">方案 1</span><span lang="en">Variant 1</span></p>
+          <h2><span lang="zh-Hant">瑞士廚房極簡<small>Swiss Kitchen Minimal</small></span><span lang="en">Swiss Kitchen Minimal</span></h2>
+          <h3><span lang="zh-Hant">結構</span><span lang="en">Structure</span></h3>
+          <ul lang="zh-Hant">
+            <li>白色版面，主頁為 4 × 2 食譜卡網格。</li>
+            <li>烹調模式：置中的大型步驟卡，配進度點。</li>
+            <li>底部一排 4 個控制：上一步 · 朗讀／重讀 · A− A+ · 下一步。</li>
+          </ul>
+          <ul lang="en">
             <li>White page, Home as a 4 × 2 recipe card grid.</li>
             <li>Focus: one large centred step card with progress dots.</li>
             <li>One bottom row of 4 controls: Prev · Read/Repeat · A− A+ · Next.</li>
           </ul>
-          <h3>HCI principle</h3>
-          <p class="principle">Fidelity to the team's Version 3 wireframes; Gestalt grouping (proximity, alignment) and minimalist design.</p>
+          <h3><span lang="zh-Hant">HCI 原則</span><span lang="en">HCI principle</span></h3>
+          <p class="principle" lang="zh-Hant">忠於小組 Version 3 線框圖；格式塔分組（接近、對齊）與極簡設計。</p>
+          <p class="principle" lang="en">Fidelity to the team's Version 3 wireframes; Gestalt grouping (proximity, alignment) and minimalist design.</p>
           <div class="spacer"></div>
-          <a class="open" href="app.html?variant=1">Open Variant 1 <span aria-hidden="true">→</span></a>
+          <a class="open" href="app.html?variant=1"><span lang="zh-Hant">打開方案 1</span><span lang="en">Open Variant 1</span> <span aria-hidden="true">→</span></a>
         </div>
       </article>
 
       <article class="card">
-        <a class="thumb" href="app.html?variant=2" tabindex="-1" aria-hidden="true"><img src="screenshots/v2/variant2_focus.png" alt="" width="1280" height="800"></a>
+        <a class="thumb" href="app.html?variant=2" tabindex="-1" aria-hidden="true"><img lang="zh-Hant" src="screenshots/zh/variant2_focus.png" alt="" width="1280" height="800"><img lang="en" src="screenshots/v2/variant2_focus.png" alt="" width="1280" height="800" loading="lazy"></a>
         <div class="body">
-          <p class="tag">Variant 2</p>
-          <h2>Culinary Editorial Flow</h2>
-          <h3>Structure</h3>
-          <ul>
+          <p class="tag"><span lang="zh-Hant">方案 2</span><span lang="en">Variant 2</span></p>
+          <h2><span lang="zh-Hant">烹飪雜誌流<small>Culinary Editorial Flow</small></span><span lang="en">Culinary Editorial Flow</span></h2>
+          <h3><span lang="zh-Hant">結構</span><span lang="en">Structure</span></h3>
+          <ul lang="zh-Hant">
+            <li>暖色紙張風格：襯線大標題精選卡、雙欄清單及右側語音欄。</li>
+            <li>食譜概覽 42 / 58 分欄，附可剔選的備料清單。</li>
+            <li>烹調模式：頂部分段進度條、左右高身「上一步／下一步」側欄、「此步驟」材料帶。</li>
+          </ul>
+          <ul lang="en">
             <li>Warm paper look: serif hero card, 2-column list and a right-hand voice column.</li>
             <li>Overview split 42 / 58 with a tickable prep checklist.</li>
             <li>Focus: segmented progress bar on top, tall Prev/Next side bars, "this step" ingredient band.</li>
           </ul>
-          <h3>HCI principle</h3>
-          <p class="principle">Progress indicator (Guidelines p.71); modeless secondary window; the prep checklist reduces short-term memory load.</p>
+          <h3><span lang="zh-Hant">HCI 原則</span><span lang="en">HCI principle</span></h3>
+          <p class="principle" lang="zh-Hant">進度指示（Guidelines p.71）；非模態次要視窗；備料清單減輕短期記憶負荷。</p>
+          <p class="principle" lang="en">Progress indicator (Guidelines p.71); modeless secondary window; the prep checklist reduces short-term memory load.</p>
           <div class="spacer"></div>
-          <a class="open" href="app.html?variant=2">Open Variant 2 <span aria-hidden="true">→</span></a>
+          <a class="open" href="app.html?variant=2"><span lang="zh-Hant">打開方案 2</span><span lang="en">Open Variant 2</span> <span aria-hidden="true">→</span></a>
         </div>
       </article>
 
       <article class="card">
-        <a class="thumb" href="app.html?variant=3" tabindex="-1" aria-hidden="true"><img src="screenshots/v2/variant3_focus.png" alt="" width="1280" height="800"></a>
+        <a class="thumb" href="app.html?variant=3" tabindex="-1" aria-hidden="true"><img lang="zh-Hant" src="screenshots/zh/variant3_focus.png" alt="" width="1280" height="800"><img lang="en" src="screenshots/v2/variant3_focus.png" alt="" width="1280" height="800" loading="lazy"></a>
         <div class="body">
-          <p class="tag">Variant 3</p>
-          <h2>High-Contrast Accessibility Studio</h2>
-          <h3>Structure</h3>
-          <ul>
+          <p class="tag"><span lang="zh-Hant">方案 3</span><span lang="en">Variant 3</span></p>
+          <h2><span lang="zh-Hant">高對比無障礙工作室<small>High-Contrast Accessibility Studio</small></span><span lang="en">High-Contrast Accessibility Studio</span></h2>
+          <h3><span lang="zh-Hant">結構</span><span lang="en">Structure</span></h3>
+          <ul lang="zh-Hant">
+            <li>深色主題配左側欄：離開 · 麥克風 · 語音 · A+ · A−，另有字體大小預設。</li>
+            <li>時間和份量以青色雙底線標示；常駐快速參考列。</li>
+            <li>每個畫面底部都有全寬 76 px 觸發帶，放置主要控制（例如 上一步 · 朗讀 · 計時 · 下一步）。</li>
+          </ul>
+          <ul lang="en">
             <li>Dark theme with a left rail: Exit · Mic · Voice · A+ · A−, plus font presets.</li>
             <li>Times and quantities double-underlined in cyan; persistent quick-reference strip.</li>
             <li>Every screen ends in a full-width 76 px bottom trigger band with the main controls (e.g. Prev · Read · Timer · Next).</li>
           </ul>
-          <h3>HCI principle</h3>
-          <p class="principle">Fitts's Law (76 px edge band); recognition over recall; colour-blind-safe redundant coding; high contrast.</p>
+          <h3><span lang="zh-Hant">HCI 原則</span><span lang="en">HCI principle</span></h3>
+          <p class="principle" lang="zh-Hant">費茨定律（76 px 邊緣觸發帶）；以辨認代替回憶；色盲友善的多重編碼；高對比。</p>
+          <p class="principle" lang="en">Fitts's Law (76 px edge band); recognition over recall; colour-blind-safe redundant coding; high contrast.</p>
           <div class="spacer"></div>
-          <a class="open" href="app.html?variant=3">Open Variant 3 <span aria-hidden="true">→</span></a>
+          <a class="open" href="app.html?variant=3"><span lang="zh-Hant">打開方案 3</span><span lang="en">Open Variant 3</span> <span aria-hidden="true">→</span></a>
         </div>
       </article>
     </section>
 
     <section class="howto" aria-labelledby="howto-h">
-      <h2 id="howto-h">How to run</h2>
-      <ol>
-        <li>On Windows, double-click <code>Start_Demo.bat</code>. It starts a local server and opens this page in Chrome (<code>http://localhost:8765/index.html</code>).</li>
-        <li>Allow the <b>camera</b> and <b>microphone</b> when Chrome asks, then click once or press any key so sound and listening can start.</li>
+      <h2 id="howto-h"><span lang="zh-Hant">使用方法</span><span lang="en">How to use</span></h2>
+      <ol lang="zh-Hant">
+        <li>用電腦版 <b>Chrome</b> 打開此頁，選一個方案。Chrome 詢問時，請<b>允許使用鏡頭和麥克風</b>，然後點擊一下或按任意鍵，聲音和語音聆聽才會啟動。</li>
+        <li>語音指令要用<b>英文</b>說，例如 “Open fried rice”、“Start cooking”、“Next step”；畫面上「說」旁會列出可用指令及中文解釋。</li>
+        <li>沒有鏡頭或麥克風？按 <kbd>D</kbd> 開啟模擬控制台（模擬手勢、輸入語音指令、導覽示範）；滑鼠亦可直接點擊。</li>
+        <li>畫面底部的切換列可轉換 <b>中文／EN</b> 及方案 1 2 3（或按 <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>），食譜和步驟會保留；按 <kbd>C</kbd> 進入簡潔截圖模式。</li>
+        <li>離線備用：下載整個資料夾後，在 Windows 雙擊 <code>Start_Demo.bat</code>（會在 <code>http://localhost:8765/index.html</code> 開啟）。</li>
+      </ol>
+      <ol lang="en">
+        <li>Open this page in desktop <b>Chrome</b> and pick a variant. Allow the <b>camera</b> and <b>microphone</b> when Chrome asks, then click once or press any key so sound and listening can start.</li>
+        <li>Speak commands in <b>English</b>, e.g. “Open fried rice”, “Start cooking”, “Next step”; every screen lists them under “Say”.</li>
         <li>No camera or mic? Press <kbd>D</kbd> for the simulation console (simulated gestures, typed voice commands, guided walkthroughs). The mouse also works.</li>
-        <li>Press <kbd>C</kbd> for clean screenshot mode, and <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> to switch variant in place (your recipe and step are kept).</li>
+        <li>The floating bar switches <b>中文 / EN</b> and variants 1 2 3 (or keys <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd>) in place, keeping your recipe and step; <kbd>C</kbd> = clean screenshot mode.</li>
+        <li>Offline fallback: download the folder and double-click <code>Start_Demo.bat</code> on Windows (opens <code>http://localhost:8765/index.html</code>).</li>
       </ol>
     </section>
   </div>
+  <script>
+    // Tiny progressive enhancement: the page is complete without it (Chinese shown by default).
+    (function () {
+      var KEY = 'touchlessKitchen.lang';
+      var lang = 'zh';
+      try { var q = new URLSearchParams(location.search).get('lang'); var s = localStorage.getItem(KEY);
+        lang = q === 'en' || q === 'zh' ? q : (s === 'en' || s === 'zh' ? s : 'zh'); } catch (e) { /* storage blocked */ }
+      function apply(l) {
+        lang = l;
+        document.documentElement.setAttribute('data-lang', l);
+        document.documentElement.lang = l === 'zh' ? 'zh-Hant' : 'en';
+        document.querySelectorAll('.lang-btn').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-lang') === l)); });
+        document.querySelectorAll('a[href^="app.html"]').forEach(function (a) { a.href = a.getAttribute('href').replace(/&lang=\w+/, '') + '&lang=' + l; });
+        try { localStorage.setItem(KEY, l); } catch (e) { /* ignore */ }
+      }
+      document.querySelectorAll('.lang-btn').forEach(function (b) {
+        b.addEventListener('click', function (e) { e.preventDefault(); apply(b.getAttribute('data-lang'));
+          try { history.replaceState(null, '', '?lang=' + lang); } catch (err) { /* ignore */ } });
+      });
+      apply(lang);
+    })();
+  </script>
 </body>
 </html>

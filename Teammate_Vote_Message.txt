@@ -1,10 +1,12 @@
 【CS3483 Touchless Kitchen 原型：請投票揀 design】
 大家好！我哋嘅 Touchless Kitchen Interface（免觸控廚房介面）prototype 做好咗 3 個 design variant（設計版本），用同一套 recipe、voice command（語音指令）同 hand gesture（手勢）邏輯，只係 layout（版面）同 navigation（導航）唔同。想大家試完投票。
 
-【點樣開】（GitHub repo 係 private，我會另外 share folder / zip 俾大家）
-1. Windows：解壓後 double-click「Start_Demo.bat」→ 會自動開 Chrome 去 index.html（需要已裝 Python 3）
+【點樣開】唔使下載、唔使裝嘢，直接撳連結：
+【連結】<GITHUB_PAGES_URL>
+1. 用電腦版 Chrome 開 → 揀 Variant 1 / 2 / 3（介面預設中文，右上角或底部可轉 EN）
 2. Chrome 問 camera 同 mic 權限 → 按 Allow，再 click 一下畫面開始
-3. 冇 webcam / mic？按 [D] 開 simulation panel（模擬手勢、打字當講嘢）；[C] = clean mode；1/2/3 = 即時切換 variant
+3. 語音指令要講英文（畫面「說」旁邊有指令同中文解釋），例如 "Open fried rice"、"Next step"
+4. 冇 webcam / mic？按 [D] 開 simulation panel（模擬手勢、打字當講嘢）；[C] = clean mode；1/2/3 = 即時切換 variant
 
 【試咩】每個 variant 都行一次 Home → Overview → Focus（煮緊嗰步）
 睇 structure（結構），唔好只睇顏色：
