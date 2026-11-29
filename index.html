@@ -4,35 +4,113 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Ccircle cx=%278%27 cy=%278%27 r=%277%27 fill=%27%23D9480F%27/%3E%3C/svg%3E">
-  <title>Touchless Kitchen — Launcher</title>
+  <title>Touchless Kitchen — Compare 3 Designs</title>
   <style>
-    :root { --ink:#222222; --sub:#666666; --fill:#F1F1F1; --line:#A0A0A0; --dark:#333333; --accent:#D9480F; --accent-light:#FFE8DC; }
+    :root { --ink:#222222; --sub:#555555; --fill:#F1F1F1; --line:#C4C4C4; --dark:#333333; --accent:#D9480F; --card:#FFFFFF; }
     * { box-sizing: border-box; }
-    body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px; background:var(--fill);
-           color:var(--ink); font-family:"Segoe UI", system-ui, sans-serif; }
-    main { background:#fff; border:2px solid var(--line); border-radius:16px; padding:36px 44px; max-width:620px; width:100%; }
-    h1 { margin:0 0 6px; font-size:28px; }
-    p { color:var(--sub); line-height:1.55; margin:0 0 14px; }
-    a.go { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:64px; padding:0 26px;
-           margin:22px 0 18px; border-radius:20px; background:var(--dark); color:#fff; text-decoration:none; font-size:20px; font-weight:700; }
-    a.go:hover, a.go:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
-    ul { margin:0; padding-left:20px; color:var(--sub); line-height:1.7; }
-    kbd { font-family:inherit; font-weight:700; color:var(--ink); background:var(--fill); border:1px solid var(--line);
-          border-radius:5px; padding:0 6px; }
-    small { color:var(--sub); }
+    body { margin:0; background:var(--fill); color:var(--ink); font-family:"Segoe UI", system-ui, sans-serif; line-height:1.5; text-align:left; }
+    .wrap { max-width:1320px; margin:0 auto; padding:32px 24px 40px; }
+    header h1 { margin:0 0 8px; font-size:30px; line-height:1.2; }
+    header p { margin:0; max-width:900px; color:var(--sub); font-size:16px; }
+    .cards { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:20px; margin:26px 0 24px; }
+    .card { display:flex; flex-direction:column; background:var(--card); border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+    .thumb { display:block; aspect-ratio:16 / 10; background:#E2E2E2; border-bottom:1px solid var(--line); }
+    .thumb img { display:block; width:100%; height:100%; object-fit:cover; object-position:top left; }
+    .body { display:flex; flex-direction:column; flex:1; padding:18px 20px 20px; }
+    .tag { margin:0 0 2px; font-size:13px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--sub); }
+    .card h2 { margin:0 0 12px; font-size:21px; line-height:1.25; }
+    .card h3 { margin:14px 0 6px; font-size:14px; letter-spacing:.04em; text-transform:uppercase; color:var(--sub); }
+    .card ul { margin:0; padding-left:20px; }
+    .card li { margin:0 0 6px; }
+    .principle { margin:0; padding:10px 12px; background:var(--fill); border-left:4px solid var(--accent); border-radius:4px; font-size:15px; }
+    .open { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:56px; margin-top:auto; padding:0 22px;
+            border-radius:12px; background:var(--dark); color:#fff; text-decoration:none; font-size:18px; font-weight:700; }
+    .spacer { flex:1; min-height:16px; }
+    .open:hover, .open:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+    .howto { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:20px 24px; }
+    .howto h2 { margin:0 0 10px; font-size:20px; }
+    .howto ol { margin:0; padding-left:22px; }
+    .howto li { margin:0 0 6px; }
+    kbd { font-family:inherit; font-weight:700; background:var(--fill); border:1px solid var(--line); border-radius:5px; padding:0 6px; }
+    code { font-family:Consolas, monospace; font-size:.95em; }
+    @media (max-width: 1080px) { .cards { grid-template-columns:repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 720px)  { .cards { grid-template-columns:1fr; } .wrap { padding:22px 16px 32px; } header h1 { font-size:25px; } }
   </style>
 </head>
 <body>
-  <main>
-    <h1>Touchless Kitchen Interface</h1>
-    <p>CS3483 prototype — cook hands-free with hand gestures (webcam) and English voice commands.</p>
-    <a class="go" href="app.html?variant=1">Open Variant 1 — Swiss Kitchen Minimal <span aria-hidden="true">→</span></a>
-    <ul>
-      <li>Allow the <b>camera</b> and <b>microphone</b> when Chrome asks. Click once or press any key to start listening.</li>
-      <li>No camera or mic? Use the mouse, or press <kbd>D</kbd> for the simulation console and guided walkthroughs.</li>
-      <li><kbd>C</kbd> clean screenshot mode · <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> switch design variant.</li>
-    </ul>
-    <p style="margin-top:18px"><small>Variants 2 and 3 and the side-by-side comparison page arrive in V2.</small></p>
-  </main>
+  <div class="wrap">
+    <header>
+      <h1>Touchless Kitchen Interface — compare 3 designs</h1>
+      <p>CS3483 prototype for cooking hands-free with hand gestures (webcam) and English voice commands. All three variants share the same recipes,
+        state logic, voice parser and gesture engine; they differ in <b>layout, navigation model and feedback placement</b>, not just colour.
+        Open each one, try Home → Overview → Focus, and judge the structure.</p>
+    </header>
+
+    <section class="cards" aria-label="Design variants">
+      <article class="card">
+        <a class="thumb" href="app.html?variant=1" tabindex="-1" aria-hidden="true"><img src="screenshots/v2/variant1_focus.png" alt="" width="1280" height="800"></a>
+        <div class="body">
+          <p class="tag">Variant 1</p>
+          <h2>Swiss Kitchen Minimal</h2>
+          <h3>Structure</h3>
+          <ul>
+            <li>White page, Home as a 4 × 2 recipe card grid.</li>
+            <li>Focus: one large centred step card with progress dots.</li>
+            <li>One bottom row of 4 controls: Prev · Read/Repeat · A− A+ · Next.</li>
+          </ul>
+          <h3>HCI principle</h3>
+          <p class="principle">Fidelity to the team's Version 3 wireframes; Gestalt grouping (proximity, alignment) and minimalist design.</p>
+          <div class="spacer"></div>
+          <a class="open" href="app.html?variant=1">Open Variant 1 <span aria-hidden="true">→</span></a>
+        </div>
+      </article>
+
+      <article class="card">
+        <a class="thumb" href="app.html?variant=2" tabindex="-1" aria-hidden="true"><img src="screenshots/v2/variant2_focus.png" alt="" width="1280" height="800"></a>
+        <div class="body">
+          <p class="tag">Variant 2</p>
+          <h2>Culinary Editorial Flow</h2>
+          <h3>Structure</h3>
+          <ul>
+            <li>Warm paper look: serif hero card, 2-column list and a right-hand voice column.</li>
+            <li>Overview split 42 / 58 with a tickable prep checklist.</li>
+            <li>Focus: segmented progress bar on top, tall Prev/Next side bars, "this step" ingredient band.</li>
+          </ul>
+          <h3>HCI principle</h3>
+          <p class="principle">Progress indicator (Guidelines p.71); modeless secondary window; the prep checklist reduces short-term memory load.</p>
+          <div class="spacer"></div>
+          <a class="open" href="app.html?variant=2">Open Variant 2 <span aria-hidden="true">→</span></a>
+        </div>
+      </article>
+
+      <article class="card">
+        <a class="thumb" href="app.html?variant=3" tabindex="-1" aria-hidden="true"><img src="screenshots/v2/variant3_focus.png" alt="" width="1280" height="800"></a>
+        <div class="body">
+          <p class="tag">Variant 3</p>
+          <h2>High-Contrast Accessibility Studio</h2>
+          <h3>Structure</h3>
+          <ul>
+            <li>Dark theme with a left rail: Exit · Mic · Voice · A+ · A−, plus font presets.</li>
+            <li>Times and quantities double-underlined in cyan; persistent quick-reference strip.</li>
+            <li>Every screen ends in a full-width 76 px bottom trigger band with the main controls (e.g. Prev · Read · Timer · Next).</li>
+          </ul>
+          <h3>HCI principle</h3>
+          <p class="principle">Fitts's Law (76 px edge band); recognition over recall; colour-blind-safe redundant coding; high contrast.</p>
+          <div class="spacer"></div>
+          <a class="open" href="app.html?variant=3">Open Variant 3 <span aria-hidden="true">→</span></a>
+        </div>
+      </article>
+    </section>
+
+    <section class="howto" aria-labelledby="howto-h">
+      <h2 id="howto-h">How to run</h2>
+      <ol>
+        <li>On Windows, double-click <code>Start_Demo.bat</code>. It starts a local server and opens this page in Chrome (<code>http://localhost:8765/index.html</code>).</li>
+        <li>Allow the <b>camera</b> and <b>microphone</b> when Chrome asks, then click once or press any key so sound and listening can start.</li>
+        <li>No camera or mic? Press <kbd>D</kbd> for the simulation console (simulated gestures, typed voice commands, guided walkthroughs). The mouse also works.</li>
+        <li>Press <kbd>C</kbd> for clean screenshot mode, and <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> to switch variant in place (your recipe and step are kept).</li>
+      </ol>
+    </section>
+  </div>
 </body>
 </html>
