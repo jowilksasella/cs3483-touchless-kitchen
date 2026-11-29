@@ -1,6 +1,6 @@
 # CS3483 Prototype — Agent Handoff State
 - **Updated At (HKT = UTC+8)**: 2026-11-29 19:50
-- **GitHub Repo**: https://github.com/jowilksasella/cs3483-touchless-kitchen (private now; **the main agent will make it public and enable GitHub Pages** → `https://<user>.github.io/cs3483-touchless-kitchen/`, then fill `【連結】<GITHUB_PAGES_URL>` in `README_HOW_TO_RUN.txt` and `Teammate_Vote_Message.txt`)
+- **GitHub Repo**: https://github.com/jowilksasella/cs3483-touchless-kitchen (PUBLIC since 2026-11-29 ~20:20 HKT) · **GitHub Pages**: https://jowilksasella.github.io/cs3483-touchless-kitchen/ (branch `main`, root `/`; URL filled into `README_HOW_TO_RUN.txt` and `Teammate_Vote_Message.txt`)
 - **Current Branch / Latest Commit**: `main` / `57bc5f9` (last content commit; the commit updating this HANDOFF.md comes directly after it — run `git log -n 1` for the exact head)
 - **Latest GitHub Release**: `V2`
 - **Master Plan Reference**: `C:\Users\Administrator\.gemini\antigravity\brain\5021f3cb-0fd3-4d12-bbeb-0324c67d3fd4\CS3483_Opus_Execution_Plan.md`
@@ -167,7 +167,8 @@ Wireframe UI labels worth reusing (same file): Home "Recipes", search placeholde
 25. **GitHub Pages readiness (#4-C)**: `.nojekyll` at the repo root; every URL relative (no leading `/`), vendor scripts via `import.meta.url`; `index.html` is the landing page; Pages is HTTPS, so `getUserMedia` (camera) and Web Speech (mic) are allowed. The ml5 hand model and Web Speech recognition still need internet (tfhub.dev / Google). `Start_Demo.bat` remains the offline fallback (README section B); the vote message only points to the link.
 
 ## 6. Exact Next Step for Incoming Agent (DO NOT RESTART FROM #1)
-- Main agent first: make the repo public, enable GitHub Pages (branch `main`, root `/`), open `https://<user>.github.io/cs3483-touchless-kitchen/` on a real machine (camera/mic prompt, Chinese TTS voice), then replace `<GITHUB_PAGES_URL>` in `README_HOW_TO_RUN.txt` and `Teammate_Vote_Message.txt`.
+- DONE by main agent: repo public, GitHub Pages live at https://jowilksasella.github.io/cs3483-touchless-kitchen/ (HTTP 200 for index, app.html, js, vendor). Still needs a human check on a real machine: camera/mic prompt over HTTPS, Chinese TTS voice.
+- RULE: run every command on the Windows host via SSH (`.ps1` files in `tmp\` run with `-File`); Linux is only a synced file view. `.ps1` files containing Chinese must be saved with a UTF-8 BOM (PowerShell 5.1 reads BOM-less files as ANSI).
 - Resume at: **Sub-Agent #5 (V2.1)** — V2 + i18n complete.
 - Everything runs on Windows via SSH (ADR 22). Verify first: `git status; git log -n 5 --oneline`; `node --test` must show 45/45; heartbeat `-Task "Sub-Agent #5 start"`. Browser re-check: `tmp\verify\run_i18n.ps1 -Langs zh,en -Vs 1,2,3 -Walks 2` (gitignored helper; recreate from ADR 20 if `tmp\` was cleaned).
 - Write **`Report_Section4_5_Upgrade.md`**: map each of the 12 CS3483 HCI principles to the real code (file:line, e.g. dwell 900/600 ms in `js/pointer.js`, 56 px targets + 12 px hit padding, `aria-disabled` dashed-not-hidden, error badge icon + dashed border, V2 progress bar, V3 76 px band) and to screenshots in `screenshots/v1/`, `screenshots/v2/`.

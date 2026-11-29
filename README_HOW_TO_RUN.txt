@@ -1,7 +1,7 @@
 CS3483 Touchless Kitchen Interface — How to run / 執行方法
 =========================================================
 
-【連結】<GITHUB_PAGES_URL>
+【連結】https://jowilksasella.github.io/cs3483-touchless-kitchen/
 
 [繁體中文]
 A. 網上示範（建議）
