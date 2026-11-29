@@ -258,7 +258,7 @@ function handleGestureEvent(ev) {
   const source = ev.simulated ? 'sim' : 'gesture';
   switch (ev.type) {
     case 'cursor': pointer.update(ev); break;
-    case 'grab': pointer.grab(); break;
+    case 'grab': pointer.grab(ev); break; // ev.x/y = cursor before the hand closed
     case 'release': pointer.release(); break;
     case 'swipe': dispatch({ type: 'SWIPE', dir: ev.dir }, source); break;
     case 'pinch':

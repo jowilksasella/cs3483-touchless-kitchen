@@ -157,9 +157,12 @@ export function createPointer({ screenEl, cursorEl, onActivate, onGrabMiss } = {
       if (!raf) raf = requestAnimationFrame(frame);
     },
     /** gesture 'grab' event: instant select of the hovered target */
-    grab() {
+    grab(ev) {
       if (!cursor?.visible) { onGrabMiss?.('no-cursor'); return false; }
-      const { px, py } = toPx(cursor);
+      // Use the position the gesture core reports (where the cursor was BEFORE the
+      // hand started closing), so the fist motion itself cannot move the selection.
+      const at = ev && Number.isFinite(ev.x) && Number.isFinite(ev.y) ? { x: ev.x, y: ev.y } : cursor;
+      const { px, py } = toPx(at);
       const el = hitTest(px, py);
       if (!el) { onGrabMiss?.('no-target'); return false; }
       return activate(el, 'grab');

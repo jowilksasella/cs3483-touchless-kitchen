@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  createGestureCore, createDwellTracker, curlRatio, pinchRatio, pinchPosture, palmSize, DEFAULT_GESTURE_OPTS,
+  createGestureCore, createDwellTracker, curlRatio, pinchRatio, pinchPosture, palmSize, palmCentre, indexReach, DEFAULT_GESTURE_OPTS,
 } from '../js/gesture_core.js';
 
 // ------------------------------------------------------------------ synthetic hand generator
@@ -79,9 +79,12 @@ test('synthetic poses: open / fist / pinch ratios sit on the right side of the t
   assert.ok(curlRatio(hand('open')) > o.openRatio, `open curl ${curlRatio(hand('open'))}`);
   assert.ok(curlRatio(hand('fist')) < o.grabRatio, `fist curl ${curlRatio(hand('fist'))}`);
   assert.ok(curlRatio(hand('pinch')) > o.grabRatio, 'pinch is not a fist');
-  assert.ok(pinchPosture(hand('pinch')) && pinchPosture(hand('open')));
-  assert.ok(!pinchPosture(hand('fist')), 'fist curls ring+pinky');
-  assert.ok(pinchRatio(hand('pinch', { spread: 1 })) - pinchRatio(hand('pinch', { spread: 0 })) > o.pinchDeadzone + o.pinchStep);
+  assert.ok(pinchPosture(hand('pinch', { spread: 0 })), 'touching tips = pinch');
+  assert.ok(!pinchPosture(hand('pinch', { spread: 1 })), 'spread tips = not a pinch');
+  assert.ok(!pinchPosture(hand('open')), 'open hand is not a pinch');
+  assert.ok(!pinchPosture(hand('fist')), 'fist: index curled into palm, never a pinch');
+  assert.ok(indexReach(hand('fist')) < o.indexCurledRatio && indexReach(hand('pinch')) >= o.indexCurledRatio);
+  assert.ok(pinchRatio(hand('pinch', { spread: 1 })) > o.pinchReleaseRatio);
 });
 
 test('scale invariance: ratios and event timeline identical at 2x palm size', () => {
@@ -98,7 +101,8 @@ test('scale invariance: ratios and event timeline identical at 2x palm size', ()
       ...hold(0, 300, hand('open', { L })),
       ...hold(300, 400, hand('fist', { L })),
       ...hold(700, 300, hand('open', { L })),
-      ...hold(1000, 700, (t) => hand('pinch', { L, spread: t < 1350 ? 0 : 1 })),
+      // pinch held, then the whole hand moves up by one palm length
+      ...hold(1000, 700, (t) => hand('pinch', { L, spread: 0, wy: t < 1350 ? 400 : 400 - L })),
     ];
     return run(core, fr).map((e) => `${e.type}${e.dir ? ':' + e.dir : ''}@${e.t}`);
   };
@@ -141,9 +145,9 @@ test('pinch does not trigger grab and a grab does not trigger pinch', () => {
   const core = createGestureCore();
   const pinchEvs = run(core, [
     ...hold(0, 300, hand('open')),
-    ...hold(300, 400, hand('pinch', { spread: 0 })), // held closed pinch: index tip near thumb
-    ...hold(700, 600, hand('pinch', { spread: 1 })),
-    ...hold(1300, 600, hand('pinch', { spread: 0 })),
+    ...hold(300, 400, hand('pinch', { spread: 0 })), // tips together -> pinch engages
+    ...hold(700, 400, hand('pinch', { spread: 0, wy: 340 })), // hand moves up 60 px
+    ...hold(1100, 400, hand('pinch', { spread: 0, wy: 400 })), // and back down
   ]);
   assert.ok(!pinchEvs.some((e) => e.type === 'grab'), types(pinchEvs).join(' '));
   assert.deepEqual(types(pinchEvs).filter((t) => t.startsWith('pinch')), ['pinch:up', 'pinch:down']);
@@ -160,20 +164,41 @@ test('pinch does not trigger grab and a grab does not trigger pinch', () => {
   assert.deepEqual(types(grabEvs), ['hand', 'grab']);
 });
 
-test('pinch respects deadzone and the 450 ms minimum interval', () => {
+test('pinch + move: small wobble never fires, steps respect the minimum interval, cursor frozen', () => {
+  const o = DEFAULT_GESTURE_OPTS;
   const core = createGestureCore();
-  // small wobble around the baseline never fires
-  const wobble = run(core, hold(0, 1200, (t) => hand('pinch', { spread: 0.3 + 0.1 * Math.sin(t / 60) })));
+  // pinched and holding still with a little vertical wobble (< pinchMoveStep) never fires
+  const wobble = run(core, hold(0, 1200, (t) => hand('pinch', { spread: 0, wy: 400 + 8 * Math.sin(t / 60) })));
   assert.deepEqual(types(wobble), ['hand']);
-  // two quick spreads within 450 ms -> only one 'up'
-  const quick = run(core, [
-    ...hold(1200, 150, hand('pinch', { spread: 0.9 })),
-    ...hold(1350, 150, hand('pinch', { spread: 0.2 })),
-    ...hold(1500, 150, hand('pinch', { spread: 0.9 })),
+  // while pinching the cursor does not move and is busy (dwell paused)
+  const cur = wobble.all.filter((e) => e.type === 'cursor').slice(-10);
+  assert.ok(cur.every((c) => c.pinching && c.busy && c.x === cur[0].x && c.y === cur[0].y));
+  // a long continuous upward move -> several 'up' steps, spaced >= pinchMinIntervalMs
+  const up = run(core, hold(1200, 1200, (t) => hand('pinch', { spread: 0, wy: 400 - 0.25 * (t - 1200) })));
+  const steps = up.filter((e) => e.type === 'pinch');
+  assert.ok(steps.length >= 2 && steps.every((e) => e.dir === 'up'), types(up).join(' '));
+  for (let i = 1; i < steps.length; i++) assert.ok(steps[i].t - steps[i - 1].t >= o.pinchMinIntervalMs);
+  // opening the fingers ends the pinch: moving down afterwards does nothing
+  const after = run(core, [
+    ...hold(2400, 200, hand('pinch', { spread: 1, wy: 100 })),
+    ...hold(2600, 600, (t) => hand('pinch', { spread: 1, wy: 100 + 0.4 * (t - 2600) })),
   ]);
-  const pinches = quick.filter((e) => e.type === 'pinch');
-  for (let i = 1; i < pinches.length; i++) assert.ok(pinches[i].t - pinches[i - 1].t >= 450);
-  assert.equal(pinches[0].dir, 'up');
+  assert.ok(!after.some((e) => e.type === 'pinch'), types(after).join(' '));
+});
+
+test('grab selects where the cursor was BEFORE the hand closed (no jump on fist)', () => {
+  const core = createGestureCore();
+  const open = hand('open', { wx: 300 });
+  const evs = run(core, hold(0, 600, open));
+  const before = evs.all.filter((e) => e.type === 'cursor').at(-1);
+  // closing the fist while the hand drifts 40 px sideways and 30 px down
+  const fist = hand('fist', { wx: 340, wy: 430 });
+  const g = run(core, [
+    ...hold(600, 165, (t) => lerpHand(open, fist, (t - 600) / 165)),
+    ...hold(765, 400, fist),
+  ]).find((e) => e.type === 'grab');
+  assert.ok(g, 'grab fired');
+  assert.ok(Math.abs(g.x - before.x) < 0.01 && Math.abs(g.y - before.y) < 0.01, `grab ${g.x},${g.y} vs before ${before.x},${before.y}`);
 });
 
 // ------------------------------------------------------------------ swipe
@@ -234,9 +259,10 @@ test('cursor is busy while a swipe builds, so grab cannot fire mid-swipe', () =>
 test('cursor: C-D region maps to full screen, clamps, smooths; hand lost after 300 ms', () => {
   const core = createGestureCore({ alpha: 1 }); // no smoothing for exact mapping checks
   const kps = hand('open');
-  // put the index tip exactly at camera x=0.15 (left edge of the active region) and y=0.45
-  const dx = 0.15 * VW - kps[8].x;
-  const dy = 0.45 * VH - kps[8].y;
+  // put the palm centre exactly at camera x=0.15 (left edge of the active region) and y=0.45
+  const pc = palmCentre(kps);
+  const dx = 0.15 * VW - pc.x;
+  const dy = 0.45 * VH - pc.y;
   const shifted = kps.map((p) => ({ x: p.x + dx, y: p.y + dy }));
   let c = core.update(frame(0, shifted)).find((e) => e.type === 'cursor');
   assert.ok(Math.abs(c.x - 0) < 1e-9 && Math.abs(c.y - 0.5) < 1e-9, JSON.stringify(c));
