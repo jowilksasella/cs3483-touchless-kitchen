@@ -34,6 +34,8 @@ export const VARIANTS = {
 
 const SAVED_KEY = 'touchlessKitchen.saved.v1';
 const TICK_MS = 250;
+/** How long a view may show the last feedback (and its Undo offer) — HANDOFF ADR 29. */
+export const FEEDBACK_WINDOW_MS = 5000;
 const params = new URLSearchParams(location.search);
 
 // ------------------------------------------------------------------ language (default zh; ?lang= / localStorage)
@@ -102,6 +104,10 @@ const voice = createVoiceEngine({
       stepNumber: vm.step ? vm.stepNumber : undefined,
       stepTimerSec: vm.step?.timerSec ?? undefined,
       ttsStatus: s.tts.status,
+      completed: s.completed,
+      // Round 2 (ADR 28): "Yes" / "No" / "second" / an option label answer a pending recovery bar
+      hasPendingConfirm: Boolean(s.recovery),
+      recoveryLabels: s.recovery ? s.recovery.options.map((o) => o.label) : undefined,
     };
   },
   onInterim: (t) => setHeard(t, true),
@@ -187,6 +193,9 @@ const ICON = { ok: 'check', error: 'alert', info: 'info', timer: 'bell' };
 const SRC = { voice: 'Voice', gesture: 'Gesture', sim: 'Simulated', touch: 'Touch', system: 'System' };
 let toastTimer = 0;
 let edgeTimer = 0;
+let fbTimer = 0;
+/** Last feedback for views that show it themselves (view.ownsFeedback): {kind, message, source, at}. */
+let recentFeedback = null;
 
 function showFeedback(fb, action) {
   const kind = action?.type === 'TIMER_TICK' && /^Timer finished/.test(fb.message) ? 'timer' : fb.kind;
@@ -195,6 +204,19 @@ function showFeedback(fb, action) {
   edgeEl.classList.add('is-on');
   clearTimeout(edgeTimer);
   edgeTimer = setTimeout(() => edgeEl.classList.remove('is-on'), kind === 'timer' ? 2500 : 1200);
+
+  // Views that place feedback + Undo + recovery inside the screen get it via vm.feedback for
+  // FEEDBACK_WINDOW_MS, then one re-render hides it again. The shell badge stays hidden for them
+  // (it would sit over the status bar and repeat the same text).
+  recentFeedback = { kind, message: fb.message, source: fb.source, at: Date.now() };
+  clearTimeout(fbTimer);
+  fbTimer = setTimeout(() => render(), FEEDBACK_WINDOW_MS + 30);
+  if (view?.ownsFeedback) {
+    clearTimeout(toastTimer);
+    toastEl.hidden = true;
+    note('feedback', `${kind}: ${fb.message}`);
+    return;
+  }
 
   toastEl.hidden = false;
   toastEl.dataset.kind = kind;
@@ -359,10 +381,16 @@ const helpers = Object.freeze({
 /** derive() + language: views receive recipes/steps/ingredients already in the UI language
  *  (recipe.nameEn stays English so timer labels built by views match voice-built ones). */
 function vmFor(state) {
-  const vm = derive(state, Date.now());
+  const now = Date.now();
+  const vm = derive(state, now);
   const recipe = localizeRecipe(vm.recipe);
+  const age = recentFeedback ? now - recentFeedback.at : Infinity;
   return {
     ...vm,
+    // fresh feedback (≤ FEEDBACK_WINDOW_MS old) for views that own feedback display; text in the UI language
+    feedback: age < FEEDBACK_WINDOW_MS
+      ? { ...recentFeedback, text: trMsg(recentFeedback.message), ageMs: age, windowMs: FEEDBACK_WINDOW_MS }
+      : null,
     recipe,
     step: vm.step && recipe ? recipe.steps[vm.stepIndex] : vm.step,
     stepIngredients: vm.stepIngredients.map((i) => localizeIngredient(vm.recipe, i)),
@@ -489,8 +517,8 @@ function resetAll() {
   try { localStorage.removeItem(SAVED_KEY); } catch { /* ignore */ }
   tts.cancel();
   makeStore([]);
-  render();
   showFeedback({ kind: 'info', message: 'Demo reset — saved recipes cleared', source: 'system' }); // trMsg translates
+  render();
 }
 
 // ------------------------------------------------------------------ boot
