@@ -165,7 +165,7 @@ export const ZH = {
   'Previous timers': '上一頁計時器', 'More timers': '下一頁計時器', 'All timers': '全部計時器',
   'Cook by difficulty': '按難度選菜', 'Show all levels': '顯示全部難度', 'Only this level': '只看此級', '{n} dishes': '{n} 道菜',
   'Ticks carry into the cooking drawer': '勾選會帶入烹調時的材料抽屜',
-  'Extra large': '特大', 'Dock': '停泊槽', 'Show dock': '展開停泊槽', 'Hide dock': '收起停泊槽', 'Manage': '管理',
+  'Extra large': '特大', 'Cancel all': '取消全部','Dock': '停泊槽', 'Show dock': '展開停泊槽', 'Hide dock': '收起停泊槽', 'Manage': '管理',
   'Ingredient check': '材料核對', '<b>Last command:</b> {label} · can be undone': '<b>上一個指令：</b>{label} · 可復原',
   'Ready — say a command or point and hold': '準備就緒 — 說出指令，或指向並停留',
   'An “Undo: Next step” button appears (V1 bottom bar · V2 top capsule · V3 safety strip). Point at it and close the hand — back to Step 3.': '畫面出現「復原：下一步」按鈕（V1 底部列 · V2 頂部膠囊 · V3 安全帶）。指向它並握拳 — 回到第 3 步。',

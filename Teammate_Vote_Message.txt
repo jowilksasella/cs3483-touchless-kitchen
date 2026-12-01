@@ -1,21 +1,14 @@
-【CS3483 Touchless Kitchen 原型：請投票揀 design】
-大家好！我哋嘅 Touchless Kitchen Interface（免觸控廚房介面）prototype 做好咗 3 個 design variant（設計版本），用同一套 recipe、voice command（語音指令）同 hand gesture（手勢）邏輯，只係 layout（版面）同 navigation（導航）唔同。想大家試完投票。
-
-【點樣開】唔使下載、唔使裝嘢，直接撳連結：
+【CS3483 Touchless Kitchen：3 個暖色新版已上線，請再投票】
+大家好！已按大家同教授嘅意見，將 3 個 design 全部升級：統一用暖色護眼配色 + Variant 1 清晰網格，再加：
+① 難度分級（簡單 3 / 中等 3 / 困難 2，每張卡有 ●○○ 標示，可按難度篩選）
+② 煮緊嘢時查材料 + 計時器（朗讀本步材料、+1 分鐘、暫停、報時、取消）
+③ 錯誤恢復 + 一鍵 Undo（講錯／聽錯可「復原」，聽唔明會出建議掣，高風險操作先確認）
 【連結】https://jowilksasella.github.io/cs3483-touchless-kitchen/
-1. 用電腦版 Chrome 開 → 揀 Variant 1 / 2 / 3（介面預設中文，右上角或底部可轉 EN）
-2. Chrome 問 camera 同 mic 權限 → 按 Allow，再 click 一下畫面開始
-3. 語音指令要講英文（畫面「說」旁邊有指令同中文解釋），例如 "Open fried rice"、"Next step"
-4. 冇 webcam / mic？按 [D] 開 simulation panel（模擬手勢、打字當講嘢）；[C] = clean mode；1/2/3 = 即時切換 variant
-
-【試咩】每個 variant 都行一次 Home → Overview → Focus（煮緊嗰步）
-睇 structure（結構），唔好只睇顏色：
-- Variant 1 Swiss Kitchen Minimal：最貼我哋 Version 3 wireframe；4×2 卡片、中間大 step card、底部一排 4 個掣
-- Variant 2 Culinary Editorial Flow：頂部分段 progress bar、左右兩條高嘅 Prev/Next、Overview 有 prep checklist（備料清單）
-- Variant 3 High-Contrast Accessibility Studio：深色高對比、左邊 rail（側欄）、底部 76 px 大掣 band、常駐 quick-reference（指令提示）
-問自己：邊個最易搵到下一步？手勢最易 hit 中？有冇要記嘅嘢？
-
-【投票】請喺 2026-12-01（二）23:59 HKT 前喺 group 回覆：
-- 揀 1 / 2 / 3，加一句原因
-- 可以 mix-and-match（混搭），例如「要 2 嘅 Focus + 3 嘅底部大掣」
-多謝晒！
+用電腦版 Chrome 開 → 允許 camera / mic → click 一下開始；指令講英文（畫面「說」有提示）。冇 webcam/mic 就按 [D] 模擬，導覽 ④ = 錯誤恢復、⑤ = 材料 + 計時。
+【比較咩】三個功能一樣，分別係「擺喺邊、點分組」：
+- 1 暖色經典抽屜：最似原本 V1；材料／計時器係左右側窗，底部條出「復原」
+- 2 暖色難度工作台：主頁按難度分區；步驟卡底部直接控制計時器；「復原」喺頂部膠囊
+- 3 暖色廚房停泊槽：64 px 大難度分頁 + 字級；右邊可收埋嘅 Dock 放材料同計時器；底部常駐大「復原」
+試吓：邊個最易揀菜？煮緊嗰陣查材料／加時最順手？講錯嘢最易救返？
+【投票】請喺 2026-12-02（三）18:00 HKT 前喺 group 回覆 1 / 2 / 3 + 一句原因；
+可以 mix-and-match，例如「2 嘅主頁 + 3 嘅復原帶」。多謝晒！

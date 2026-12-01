@@ -277,7 +277,7 @@ export function createView({ root, dispatch, helpers }) {
     } else if (ts.length) {
       body = `<div class="v3-dk-mini">${ts.slice(0, 2).map(timerChip).join('')}${ts.length > 2 ? `<span class="v3-tray-more">+${ts.length - 2}</span>` : ''}</div>`;
     }
-    const cancelAll = open && live >= 2 ? `<button class="btn v3-cancel-all"${g('TIMER_CANCEL_ALL')}>${icon('close')}<span>${esc(tr('Cancel all timers'))}</span></button>` : '';
+    const cancelAll = open && live >= 2 ? `<button class="btn v3-cancel-all"${g('TIMER_CANCEL_ALL')} aria-label="${esc(tr('Cancel all timers'))}">${icon('close')}<span>${esc(tr('Cancel all'))}</span></button>` : '';
     return `<section class="v3-dk v3-dk-tim${open ? ' is-open' : ''}" aria-label="${esc(tr('Timers'))}">
       ${head}${body}${mode !== 'compact' ? pager.nav({ cls: 'v3-dk-nav', extra: cancelAll }) : ''}
     </section>`;
