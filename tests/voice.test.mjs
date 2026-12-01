@@ -2,7 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { parseCommand, parseDuration, COMMANDS_BY_SCREEN, normaliseTranscript, matchRecipe } from '../js/voice_parser.js';
+import {
+  parseCommand, parseDuration, COMMANDS_BY_SCREEN, normaliseTranscript, matchRecipe, recipeCandidates, suggestForUnrecognised,
+} from '../js/voice_parser.js';
 import { initialState, reduce } from '../js/state.js';
 import { SOUND_SPECS, FREQ_MIN, FREQ_MAX } from '../js/audio_feedback.js';
 
@@ -60,7 +62,8 @@ const CASES = [
   ['set a timer for two and a half minutes', F, { type: 'TIMER_ADD', durationMs: 150000 }],
   ['timer 5 minutes', F, { type: 'TIMER_ADD', durationMs: 300000 }],
   ['set a 3 minute timer', F, { type: 'TIMER_ADD', durationMs: 180000 }],
-  ['cancel timer', F, { type: 'TIMER_CANCEL' }],
+  // Round 2: voice "cancel timer" → TIMER_CANCEL_ALL (identical with < 2 active timers; asks first with ≥ 2)
+  ['cancel timer', F, { type: 'TIMER_CANCEL_ALL' }],
   ['pause timer', F, { type: 'TIMER_PAUSE' }],
   ['resume timer', F, { type: 'TIMER_RESUME' }],
   ['pause', F, { type: 'TTS_PAUSE' }],
@@ -97,7 +100,7 @@ test('ordering: in Focus "go back" is PREV_STEP while "back to overview" exits; 
   assert.equal(parseCommand('please go back', F).type, 'PREV_STEP');
   assert.equal(parseCommand('back to the overview', F).type, 'EXIT_FOCUS');
   assert.equal(parseCommand('stop', F).type, 'TTS_STOP');
-  assert.equal(parseCommand('stop timer', F).type, 'TIMER_CANCEL');
+  assert.equal(parseCommand('stop timer', F).type, 'TIMER_CANCEL_ALL'); // Round 2 (was TIMER_CANCEL)
   assert.equal(parseCommand('close', F).type, 'CLOSE_INGREDIENTS');
   assert.equal(parseCommand('stop cooking', F).type, 'EXIT_FOCUS');
   assert.equal(parseCommand('read slower', F).type, 'SET_TTS_RATE');
@@ -124,12 +127,14 @@ test('unrecognised commands carry a concrete hint valid for the screen', () => {
   assert.match(s.lastFeedback.message, /Didn't catch "open pizza"\. No dish called "pizza"/);
 });
 
-test('ambiguous dish -> SEARCH so the user sees the candidates', () => {
+// Round 2: was "ambiguous dish -> SEARCH"; an ambiguous "open <partial>" now asks the user to pick (confirm bar).
+test('ambiguous dish -> AMBIGUOUS_OPEN so the user picks one', () => {
   // "beef" + "rice" matches nothing by name and nothing in all fields
   assert.equal(parseCommand('open beef rice', H).type, 'UNRECOGNISED');
   assert.deepEqual(matchRecipe('chicken'), { ambiguous: 'chicken' }); // corn soup + curry
-  assert.deepEqual(parseCommand('open chicken', H), { type: 'SEARCH', query: 'chicken', source: 'voice' });
-  assert.equal(parseCommand('open sweet', H).type, 'SEARCH');
+  assert.deepEqual(parseCommand('open chicken', H),
+    { type: 'AMBIGUOUS_OPEN', query: 'chicken', ids: ['corn-soup', 'curry'], transcript: 'open chicken', source: 'voice' });
+  assert.equal(parseCommand('open sweet', H).type, 'AMBIGUOUS_OPEN');
   assert.equal(matchRecipe('tomato and egg').recipe.id, 'tomato-egg');
 });
 
@@ -217,4 +222,128 @@ test('audio cues stay inside the 260-660 Hz band', () => {
   assert.ok(b.f > a.f, 'confirm rises');
   const [e1, e2] = SOUND_SPECS.error;
   assert.ok(e2.f < e1.f && e1.f <= 330, 'error falls, low');
+});
+
+// ================================================================== Round 2 (#R2-1)
+
+const R2_CASES = [
+  // difficulty filters (Home)
+  ['Easy recipes', H, { type: 'SET_FILTER', filter: 'easy' }],
+  ['simple recipes', H, { type: 'SET_FILTER', filter: 'easy' }],
+  ['show me the easy ones', H, { type: 'SET_FILTER', filter: 'easy' }],
+  ['Medium recipes', H, { type: 'SET_FILTER', filter: 'medium' }],
+  ['hard recipes', H, { type: 'SET_FILTER', filter: 'hard' }],
+  ['difficult recipes', H, { type: 'SET_FILTER', filter: 'hard' }],
+  // timer adjust / check / panel (any screen; the reducer explains when there is no timer)
+  ['Add 1 minute', F, { type: 'TIMER_ADJUST', deltaMs: 60000 }],
+  ['add 2 minutes', F, { type: 'TIMER_ADJUST', deltaMs: 120000 }],
+  ['plus one minute', F, { type: 'TIMER_ADJUST', deltaMs: 60000 }],
+  ['add a minute to the timer', F, { type: 'TIMER_ADJUST', deltaMs: 60000 }],
+  ['another minute', F, { type: 'TIMER_ADJUST', deltaMs: 60000 }],
+  ['30 more seconds', F, { type: 'TIMER_ADJUST', deltaMs: 30000 }],
+  ['minus 1 minute', F, { type: 'TIMER_ADJUST', deltaMs: -60000 }],
+  ['subtract 1 minute', F, { type: 'TIMER_ADJUST', deltaMs: -60000 }],
+  ['take 2 minutes off the timer', F, { type: 'TIMER_ADJUST', deltaMs: -120000 }],
+  ['Check timer', F, { type: 'TIMER_CHECK' }],
+  ['How much time left?', F, { type: 'TIMER_CHECK' }],
+  ['time left', H, { type: 'TIMER_CHECK' }],
+  ['timer status', O, { type: 'TIMER_CHECK' }],
+  ['open timers', F, { type: 'OPEN_TIMER_PANEL' }],
+  ['show timers', F, { type: 'OPEN_TIMER_PANEL' }],
+  ['manage timers', F, { type: 'OPEN_TIMER_PANEL' }],
+  ['close timers', F, { type: 'CLOSE_TIMER_PANEL' }],
+  ['cancel all timers', F, { type: 'TIMER_CANCEL_ALL' }],
+  ['cancel all timers', H, { type: 'TIMER_CANCEL_ALL' }],
+  // ingredients read-out
+  ['What ingredients for this step?', F, { type: 'READ_INGREDIENTS' }],
+  ['read ingredients', F, { type: 'READ_INGREDIENTS' }],
+  ['step ingredients', F, { type: 'READ_INGREDIENTS' }],
+  ['read the ingredients', O, { type: 'READ_INGREDIENTS' }],
+  // undo — global, before every screen rule
+  ['Undo', F, { type: 'UNDO' }], ['undo', H, { type: 'UNDO' }], ['Cancel that', O, { type: 'UNDO' }],
+  ['wrong command', F, { type: 'UNDO' }], ['Take that back', F, { type: 'UNDO' }], ['Oops', H, { type: 'UNDO' }],
+];
+
+test(`Round-2 voice commands map ${R2_CASES.length} transcripts; existing ones unchanged`, () => {
+  for (const [said, ctx, want] of R2_CASES) {
+    const got = parseCommand(said, ctx);
+    assert.equal(got.source, 'voice', said);
+    for (const [k, v] of Object.entries(want)) assert.deepEqual(got[k], v, `"${said}" on ${ctx.screen}: ${k} -> ${JSON.stringify(got)}`);
+  }
+  // look-alikes keep their old meaning
+  assert.equal(parseCommand('set a 3 minute timer', F).type, 'TIMER_ADD');
+  assert.equal(parseCommand('add a 5 minute timer', F).type, 'TIMER_ADD');
+  assert.equal(parseCommand('one more time', F).type, 'TTS_REPEAT');
+  assert.equal(parseCommand('what ingredients', F).type, 'OPEN_INGREDIENTS');
+  assert.equal(parseCommand('remove from saved', O).type, 'UNSAVE');
+  assert.equal(parseCommand('quick recipes', H).filter, 'quick');
+  assert.equal(parseCommand('yes', F).type, 'UNRECOGNISED', 'yes means nothing without a pending confirm');
+});
+
+test('pending confirm: yes / no / ordinals / option labels; "cancel that" = dismiss while a bar shows', () => {
+  const P = { screen: 'home', hasPendingConfirm: true, recoveryLabels: ['Tomato & Egg', 'Fried Rice', 'Pancakes', 'Cancel'] };
+  const t = (s) => parseCommand(s, P);
+  for (const s of ['Confirm', 'yes', 'Yes please', 'OK', 'go ahead']) assert.deepEqual([t(s).type, t(s).index], ['CONFIRM_RECOVERY', undefined], s);
+  for (const s of ['No', 'never mind', 'Keep', 'keep timers', 'cancel', 'Cancel that']) assert.equal(t(s).type, 'DISMISS_RECOVERY', s);
+  assert.equal(t('the second one').index, 1);
+  assert.equal(t('third').index, 2);
+  assert.equal(t('number one').index, 0);
+  assert.deepEqual([t('fried rice').type, t('fried rice').index], ['CONFIRM_RECOVERY', 1]);
+  assert.equal(t('undo').type, 'UNDO', 'undo still works while a bar shows');
+  assert.equal(t('open curry').type, 'OPEN_RECIPE', 'a full new command still works');
+});
+
+test('"open egg" → AMBIGUOUS_OPEN → pick-one bar → "second" opens Fried Rice', () => {
+  assert.deepEqual(recipeCandidates('egg'), ['tomato-egg', 'fried-rice', 'pancakes', 'cookies', 'corn-soup']);
+  assert.deepEqual(recipeCandidates('fried rice'), ['fried-rice']);
+  assert.deepEqual(recipeCandidates('beef'), ['beef-stew']);
+  const a = parseCommand('Open egg', H);
+  assert.equal(a.type, 'AMBIGUOUS_OPEN');
+  assert.equal(a.query, 'egg');
+  assert.equal(parseCommand('open beef', H).type, 'OPEN_RECIPE');
+  assert.equal(parseCommand('egg', H).type, 'OPEN_RECIPE', 'bare dish word keeps the old confident match');
+  let s = reduce(initialState(), { ...a, now: 1 });
+  assert.equal(s.recovery.kind, 'confirm');
+  assert.deepEqual(s.recovery.options.map((o) => o.label), ['Tomato & Egg', 'Fried Rice', 'Pancakes', 'Cancel']);
+  const ctx = { screen: s.screen, hasPendingConfirm: !!s.recovery, recoveryLabels: s.recovery.options.map((o) => o.label) };
+  s = reduce(s, { ...parseCommand('second', ctx), now: 2 });
+  assert.deepEqual([s.screen, s.recipeId, s.recovery], ['overview', 'fried-rice', null]);
+});
+
+test('every UNRECOGNISED carries a reason and 2-3 executable suggestions', () => {
+  const samples = [['banana helicopter', H], ['open pizza', H], ['blah', O], ['flibbertigibbet', F], ['set timer for banana', F], ['', F], ['next step', H]];
+  for (const [said, ctx] of samples) {
+    const a = parseCommand(said, ctx);
+    assert.equal(a.type, 'UNRECOGNISED', said);
+    assert.equal(typeof a.reason, 'string');
+    assert.ok(a.suggestions.length >= 2 && a.suggestions.length <= 3, `${said}: ${a.suggestions.length}`);
+  }
+  assert.equal(parseCommand('open pizza', H).reason, 'no-dish');
+  assert.equal(parseCommand('next step', H).reason, 'wrong-screen');
+  // feeds straight into the reducer's recovery bar
+  const s = reduce(initialState(), parseCommand('banana helicopter', H));
+  assert.equal(s.recovery.options.length, 3);
+});
+
+test('suggestForUnrecognised: keyword fragments first, then screen defaults; labels parse back', () => {
+  const labels = (said, ctx) => suggestForUnrecognised(said, ctx).map((o) => o.label);
+  const fctx = { screen: 'focus', recipeName: 'Fried Rice', stepNumber: 3 };
+  assert.deepEqual(labels('set the timmer', fctx), ['Set timer for 5 minutes', 'Check timer', 'Add 1 minute']);
+  assert.equal(suggestForUnrecognised('set the timmer', fctx)[0].action.label, 'Fried Rice · Step 3');
+  assert.equal(labels('how much flour', fctx)[0], 'Read ingredients');
+  assert.deepEqual(labels('exxit', fctx).slice(0, 2), ['Go back', 'Exit']);
+  assert.deepEqual(labels('zzz', fctx), ['Next step', 'Repeat', 'Ingredients']);
+  assert.deepEqual(labels('zzz', { screen: 'focus', completed: true }), ['Exit', 'Go back', 'Repeat']);
+  assert.equal(labels('fride rice', H)[0], 'Open Fried Rice');
+  assert.equal(labels('easey ones', H)[0], 'Easy recipes');
+  assert.deepEqual(labels('zzz', O), ['Start cooking', 'Read ingredients', 'Back']);
+  assert.deepEqual(labels('zzz', H), ['Show all', 'Easy recipes', 'Open fried rice']);
+  // recognition over recall: saying a suggestion label performs the same action
+  const probes = [['set the timmer', fctx], ['how much flour', fctx], ['exxit', fctx], ['nexx', fctx], ['repeet', fctx], ['oopsie', fctx],
+    ['fride rice', H], ['easey', H], ['medum', H], ['hardd', H], ['quik', H], ['zzz', H], ['bak', O], ['reed', O], ['zzz', O], ['oops', O]];
+  for (const [said, ctx] of probes) {
+    for (const o of suggestForUnrecognised(said, ctx)) {
+      assert.equal(parseCommand(o.label, ctx).type, o.action.type, `${ctx.screen}: "${o.label}"`);
+    }
+  }
 });

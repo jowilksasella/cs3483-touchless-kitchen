@@ -3,10 +3,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   detectLang, setLang, t, trMsg, speechZh, localizeRecipe, trLabel, gloss, GLOSS, LANG_KEY,
+  trUndoLabel, trOption, RECOVERY_REASON_TEXT,
 } from '../js/i18n.js';
-import { RECIPES, getRecipe, searchRecipes } from '../js/recipes.js';
-import { reduce, initialState } from '../js/state.js';
-import { parseCommand, COMMANDS_BY_SCREEN } from '../js/voice_parser.js';
+import { RECIPES, getRecipe, searchRecipes, DIFFICULTIES } from '../js/recipes.js';
+import { reduce, initialState, UNDOABLE_ACTIONS } from '../js/state.js';
+import { parseCommand, COMMANDS_BY_SCREEN, suggestForUnrecognised } from '../js/voice_parser.js';
 
 const CJK = /[㐀-鿿]/;
 const store = (v) => ({ getItem: (k) => (k === LANG_KEY ? v : null) });
@@ -126,4 +127,72 @@ test('speechZh: step text, completion, overview and timer announcements', () => 
   assert.equal(speechZh('something else', fr), null);
   setLang('zh');
   assert.equal(trLabel('Curry · Step 2'), '咖哩雞 · 第 2 步');
+});
+
+test('Round 2: every new feedback, speech, undo label, recovery option and suggestion is translated', () => {
+  setLang('zh');
+  const T = 1_000_000;
+  const seq = [
+    { type: 'SET_FILTER', filter: 'easy' }, { type: 'SET_FILTER', filter: 'easy' }, { type: 'SET_FILTER', filter: 'medium' },
+    { type: 'SET_FILTER', filter: 'hard' }, { type: 'READ_INGREDIENTS' }, { type: 'TIMER_CHECK' }, { type: 'TIMER_ADJUST', deltaMs: 60000 },
+    { type: 'UNDO' }, { type: 'UNDO' }, { type: 'AMBIGUOUS_OPEN', query: 'egg', ids: ['tomato-egg', 'fried-rice', 'pancakes'] },
+    { type: 'CONFIRM_RECOVERY', index: 9 }, { type: 'CONFIRM_RECOVERY', index: -1 }, { type: 'CONFIRM_RECOVERY', index: 3 },
+    { type: 'DISMISS_RECOVERY' }, { type: 'CONFIRM_RECOVERY' }, { type: 'OPEN_RECIPE', id: 'fried-rice' }, { type: 'READ_INGREDIENTS' },
+    { type: 'OPEN_TIMER_PANEL' }, { type: 'SAVE' }, { type: 'UNDO' }, { type: 'START_COOKING' }, { type: 'READ_INGREDIENTS' },
+    { type: 'TIMER_ADD', durationMs: 300000, label: 'Fried Rice · Step 1' }, { type: 'TIMER_ADD', durationMs: 60000, label: '' },
+    { type: 'TIMER_ADJUST', deltaMs: 60000, at: 1000 }, { type: 'TIMER_ADJUST', id: 't1', deltaMs: -60000, at: 1000 },
+    { type: 'TIMER_ADJUST', id: 't2', deltaMs: -600000, at: 2000 }, { type: 'TIMER_ADJUST', id: 't2', deltaMs: -60000, at: 2000 },
+    { type: 'TIMER_ADJUST', deltaMs: 'x' }, { type: 'TIMER_PAUSE', id: 't2', at: 3000 }, { type: 'TIMER_CHECK', at: 4000 },
+    { type: 'OPEN_TIMER_PANEL' }, { type: 'OPEN_TIMER_PANEL' }, { type: 'CLOSE_TIMER_PANEL' }, { type: 'CLOSE_TIMER_PANEL' },
+    { type: 'TOGGLE_TIMER_PANEL' }, { type: 'TIMER_RESUME', at: 4500 }, { type: 'TIMER_CANCEL_ALL', at: 5000 }, { type: 'DISMISS_RECOVERY' },
+    { type: 'TIMER_CANCEL_ALL', at: 5000 }, { type: 'CONFIRM_RECOVERY', at: 6000 }, { type: 'UNDO', at: 7000 },
+    { type: 'TIMER_CANCEL', id: 't1' }, { type: 'UNDO', at: 8000 }, { type: 'TIMER_TICK', at: 400000 }, { type: 'TIMER_CHECK', at: 400000 },
+    { type: 'NEXT_STEP' }, { type: 'UNDO' }, { type: 'SWIPE', dir: 'left' }, { type: 'FONT_UP' }, { type: 'UNDO' },
+    { type: 'OPEN_INGREDIENTS' }, { type: 'UNDO' }, { type: 'EXIT_FOCUS' }, { type: 'UNDO' }, { type: 'EXIT_FOCUS' },
+    { type: 'GO_HOME' }, { type: 'UNDO' }, { type: 'BACK' }, { type: 'SEARCH', query: 'egg' }, { type: 'UNDO' },
+    { type: 'OPEN_RECIPE', id: 'pancakes' }, { type: 'START_COOKING' }, { type: 'NEXT_STEP' }, { type: 'NEXT_STEP' },
+    { type: 'READ_INGREDIENTS' }, { type: 'UNRECOGNISED', transcript: 'blorp' }, { type: 'CONFIRM_RECOVERY', index: 1 },
+  ];
+  let s = initialState();
+  const seen = new Set();
+  const cjk = (zh, what) => assert.match(zh ?? '', CJK, `untranslated ${what}`);
+  const checkState = (st) => {
+    const fb = st.lastFeedback?.message;
+    if (fb && !seen.has(fb)) { seen.add(fb); cjk(trMsg(fb), `feedback: ${fb}`); }
+    for (const e of st.effects) if (e.kind === 'speak') cjk(speechZh(e.text, getRecipe(st.recipeId)), `speech: ${e.text}`);
+    if (st.undoEntry) cjk(trUndoLabel(st.undoEntry.label), `undo label: ${st.undoEntry.label}`);
+    for (const o of st.recovery?.options ?? []) cjk(trOption(o.label), `option: ${o.label}`);
+    if (st.recovery) cjk(t(RECOVERY_REASON_TEXT[st.recovery.reason]), `reason: ${st.recovery.reason}`);
+  };
+  for (const a of seq) {
+    s = reduce(s, { ...a, now: T + (a.at ?? 0) });
+    checkState(s);
+  }
+  assert.ok(seen.size >= 40, `swept ${seen.size} distinct messages`);
+  // undo labels: one per UNDOABLE action family
+  assert.ok(UNDOABLE_ACTIONS.length >= 24);
+  for (const label of ['Open recipe', 'Exit cooking', 'Cancel all timers', 'Text size', 'Remove from Saved']) cjk(trUndoLabel(label), label);
+  // suggestion labels (spoken commands) all have a gloss, on every screen
+  for (const screen of ['home', 'overview', 'focus']) {
+    for (const said of ['zzz', 'set the timmer', 'how much flour', 'exxit', 'nexx', 'repeet', 'oopsie', 'fride rice', 'easey', 'medum', 'hardd', 'quik', 'bak', 'reed']) {
+      for (const o of suggestForUnrecognised(said, { screen })) assert.ok(gloss(o.label), `${screen}: no gloss for suggestion "${o.label}"`);
+    }
+  }
+  // difficulty names + key strings
+  assert.deepEqual(DIFFICULTIES.map((d) => t(d.label)), ['簡單', '中等', '困難']);
+  assert.equal(getRecipe('salad').difficultyZh, '簡單');
+  assert.equal(trMsg('Showing hard recipes'), '顯示困難食譜');
+  assert.equal(trMsg('Added 1 min to Fried Rice · Step 3'), '已為「蛋炒飯 · 第 3 步」加 1 分鐘');
+  assert.equal(trMsg('Step 3 needs: Cooked rice (2 bowls)'), '第 3 步需要：熟飯 2 碗');
+  assert.equal(trMsg('Corn Soup needs: Sweetcorn (1 can (400 g)) · Eggs (2)'), '粟米湯需要：粟米粒 1 罐（400 克）、雞蛋 2 隻');
+  assert.equal(trMsg('Undone: Exit cooking'), '已復原：離開烹調模式');
+  assert.equal(trMsg('Removed Curry from Saved'), '已從收藏移除咖哩雞');
+  assert.equal(speechZh('4 minutes 12 seconds left on Fried Rice · Step 3.', null), '蛋炒飯 · 第 3 步尚餘 4 分鐘 12 秒。');
+  assert.equal(speechZh('Did you mean Tomato & Egg, Fried Rice or Pancakes?', null), '你是指番茄炒蛋、蛋炒飯還是班戟？');
+  assert.equal(speechZh('Step 3 needs Cooked rice, 2 bowls.', getRecipe('fried-rice')), '第 3 步需要：熟飯 2 碗。');
+  assert.equal(gloss('Open Beef Stew'), '打開燉牛肉');
+  assert.equal(trOption('Keep timers'), '保留計時器');
+  setLang('en');
+  assert.equal(trOption('Fried Rice'), 'Fried Rice');
+  assert.equal(trUndoLabel('Next step'), 'Next step');
 });

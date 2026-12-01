@@ -7,14 +7,22 @@
 //
 // ctx = { screen: 'home'|'overview'|'focus',
 //         // optional, used only to enrich some results:
-//         recipeName?, stepNumber?, stepLabel?, stepTimerSec?, ttsStatus? }
+//         recipeName?, stepNumber?, stepLabel?, stepTimerSec?, ttsStatus?, completed?,
+//         // Round 2 — error recovery (app sets them from state.recovery):
+//         hasPendingConfirm?: boolean,   // a recovery bar is showing → yes/no/first/second… are live
+//         recoveryLabels?: string[] }    // its option labels → saying one picks it
 //
 // Rules are matched in order per screen; the first match wins. Ordering is
-// part of the contract: in Focus "back to overview" (EXIT_FOCUS) is tested
-// before "back" (PREV_STEP), timer commands before bare "pause"/"stop", and
-// "read slower" before "read".
+// part of the contract: pending-confirm answers, then UNDO, then the global
+// timer / ingredient read-out rules, then per-screen rules. In Focus "back to
+// overview" (EXIT_FOCUS) is tested before "back" (PREV_STEP), timer commands
+// before bare "pause"/"stop", and "read slower" before "read".
+//
+// Every UNRECOGNISED result also carries `reason` and `suggestions`
+// (2–3 {label, action} from suggestForUnrecognised) for the recovery bar.
 
 import { RECIPES, searchRecipes, normaliseText } from './recipes.js';
+import { defaultSuggestions } from './state.js';
 
 const SCREEN = { HOME: 'home', OVERVIEW: 'overview', FOCUS: 'focus' };
 
@@ -22,11 +30,11 @@ const SCREEN = { HOME: 'home', OVERVIEW: 'overview', FOCUS: 'focus' };
 
 /** Short on-screen command labels (recognition over recall), per screen. */
 export const COMMANDS_BY_SCREEN = Object.freeze({
-  home: Object.freeze(['Open fried rice', 'Search egg', 'Quick recipes', 'Saved recipes', 'Show all', 'Bigger']),
-  overview: Object.freeze(['Start cooking', 'Save', 'Read aloud', 'Back', 'Go home']),
+  home: Object.freeze(['Open fried rice', 'Search egg', 'Easy recipes', 'Saved recipes', 'Show all', 'Bigger']),
+  overview: Object.freeze(['Start cooking', 'Save', 'Read ingredients', 'Back', 'Undo']),
   focus: Object.freeze([
-    'Next step', 'Go back', 'Repeat', 'Ingredients', 'Set timer for 5 minutes',
-    'Pause', 'Resume', 'Bigger', 'Exit',
+    'Next step', 'Go back', 'Repeat', 'Ingredients', 'Read ingredients', 'Set timer for 5 minutes',
+    'Check timer', 'Undo', 'Exit',
   ]),
 });
 
@@ -205,6 +213,22 @@ export function matchRecipe(text) {
   return null;
 }
 
+/**
+ * Candidate recipe ids for a spoken dish phrase, best first: an exact name
+ * gives one id; otherwise dish-name word matches, then ingredient/tag matches.
+ * "egg" → [tomato-egg, fried-rice, pancakes, cookies, corn-soup].
+ */
+export function recipeCandidates(text) {
+  const q = normaliseText(text);
+  if (!q) return [];
+  const exact = RECIPES.find((r) => normaliseText(r.name) === q || r.id.replace(/-/g, ' ') === q);
+  if (exact) return [exact.id];
+  const words = q.split(' ').filter((w) => w && w !== 'and').map(stem);
+  if (!words.length) return [];
+  const byName = RECIPES.filter((r) => words.every((w) => NAME_WORDS.get(r.id).some((n) => n === w || (w.length >= 3 && n.startsWith(w)))));
+  return [...new Set([...byName, ...searchRecipes(q)].map((r) => r.id))];
+}
+
 const DISH_HINT = `Try "Open ${RECIPES[0].name}" or "Open ${RECIPES[6]?.name ?? RECIPES[1].name}"`;
 
 // ------------------------------------------------------------------ rule helpers
@@ -245,6 +269,11 @@ function homeRule(t, transcript) {
   if (re('(?:show )?(?:my )?saved(?: recipes| ones| dishes)?|show saved|favou?rites|my favou?rites').test(t)) return A('SET_FILTER', { filter: 'saved' });
   if (re('(?:show )?all(?: the)?(?: recipes| dishes)?|show everything|everything|all recipes').test(t)) return A('SET_FILTER', { filter: 'all' });
   if (re('(?:show )?(?:me )?quick(?: recipes| meals| dishes| ones)?|fast recipes|quick ones').test(t)) return A('SET_FILTER', { filter: 'quick' });
+  const LEVEL = '(?:show )?(?:me )?(?:the |only )?';
+  const KIND = '(?: recipes?| dishes| ones| meals| level| difficulty)?';
+  if (re(`${LEVEL}(?:easy|easier|simple|simpler|simplest|beginner)${KIND}`).test(t)) return A('SET_FILTER', { filter: 'easy' });
+  if (re(`${LEVEL}(?:medium|intermediate|moderate|middle)${KIND}`).test(t)) return A('SET_FILTER', { filter: 'medium' });
+  if (re(`${LEVEL}(?:hard|harder|hardest|difficult|advanced|challenging|tough)${KIND}`).test(t)) return A('SET_FILTER', { filter: 'hard' });
 
   let m = t.match(/^(?:search(?: for)?|find(?: me)?|look(?:ing)? for|look up)\s+(.+)$/);
   if (m) return A('SEARCH', { query: m[1].trim() });
@@ -259,11 +288,15 @@ function openRule(t, transcript, allowBare) {
   const m = t.match(/^(?:open|show(?: me)?|cook|make|start|go to|select|choose|pick|lets (?:cook|make))\s+(.+)$/);
   const phrase = m ? m[1] : allowBare ? t : null;
   if (phrase == null) return null;
-  const hit = matchRecipe(phrase);
-  if (hit?.recipe) return A('OPEN_RECIPE', { id: hit.recipe.id });
-  if (hit?.ambiguous && m) return A('SEARCH', { query: hit.ambiguous });
-  if (m) return unrec(transcript, `No dish called "${phrase.trim()}". ${DISH_HINT}`);
-  return null;
+  if (!m) { // a bare dish name: open only a confident match, never ask
+    const hit = matchRecipe(phrase);
+    return hit?.recipe ? A('OPEN_RECIPE', { id: hit.recipe.id }) : null;
+  }
+  // "open <partial>": one candidate opens it; several → AMBIGUOUS_OPEN (pick-one confirm bar)
+  const ids = recipeCandidates(phrase);
+  if (ids.length === 1) return A('OPEN_RECIPE', { id: ids[0] });
+  if (ids.length > 1) return A('AMBIGUOUS_OPEN', { query: normaliseText(phrase), ids, transcript: String(transcript ?? '').trim() });
+  return unrec(transcript, `No dish called "${phrase.trim()}". ${DISH_HINT}`, 'no-dish');
 }
 
 function overviewRule(t, transcript) {
@@ -284,9 +317,7 @@ function focusRule(t, transcript, ctx) {
   if (re('back to (?:the )?(?:overview|recipe|recipe page|summary)|(?:exit|leave|quit)(?: the)?(?: cooking| focus| recipe| cooking mode| mode)?|(?:stop|close|end|finish) (?:the )?(?:cooking|recipe|cooking mode)|go (?:to )?(?:the )?home(?: page| screen)?|home|main menu|go to overview|overview')
     .test(t)) return A('EXIT_FOCUS');
 
-  // 2. timers (before generic pause / resume / stop)
-  if (re('(?:cancel|stop|delete|remove|clear|end|dismiss)(?: the| my| all| all the)? timers?|timers? (?:off|cancel)|no timer')
-    .test(t)) return A('TIMER_CANCEL');
+  // 2. timers (before generic pause / resume / stop); cancel / adjust / check are global rules
   if (re('pause(?: the| my| all)? timers?|hold(?: the)? timers?|timers? pause').test(t)) return A('TIMER_PAUSE');
   if (re('(?:resume|continue|restart|unpause)(?: the| my| all)? timers?|timers? resume').test(t)) return A('TIMER_RESUME');
   const timer = timerRule(t, transcript, ctx);
@@ -317,14 +348,136 @@ function timerRule(t, transcript, ctx) {
   if (durationMs == null && !spoken && Number.isFinite(ctx.stepTimerSec) && ctx.stepTimerSec > 0) {
     durationMs = ctx.stepTimerSec * 1000; // "set timer" -> this step's suggested time
   }
-  if (durationMs == null) return unrec(transcript, 'Say a length, e.g. "Set timer for 5 minutes"');
-  const label = ctx.stepLabel
-    || (ctx.recipeName && ctx.stepNumber ? `${ctx.recipeName} · Step ${ctx.stepNumber}` : `${durationText(durationMs)} timer`);
-  return A('TIMER_ADD', { durationMs, label });
+  if (durationMs == null) return unrec(transcript, 'Say a length, e.g. "Set timer for 5 minutes"', 'no-duration');
+  return A('TIMER_ADD', { durationMs, label: timerLabel(ctx, durationMs) });
 }
 
-function unrec(transcript, hint) {
-  return { type: 'UNRECOGNISED', transcript: String(transcript ?? '').trim(), hint };
+function timerLabel(ctx, durationMs) {
+  return ctx.stepLabel
+    || (ctx.recipeName && ctx.stepNumber ? `${ctx.recipeName} · Step ${ctx.stepNumber}` : `${durationText(durationMs)} timer`);
+}
+
+function unrec(transcript, hint, reason = 'not-understood') {
+  return { type: 'UNRECOGNISED', transcript: String(transcript ?? '').trim(), hint, reason };
+}
+
+// ------------------------------------------------------------------ Round 2: recovery + timers + ingredients
+
+const ORDINALS = [
+  ['first', '1st', 'one', 'number one', 'option one', 'option 1', '1'],
+  ['second', '2nd', 'two', 'number two', 'option two', 'option 2', '2'],
+  ['third', '3rd', 'three', 'number three', 'option three', 'option 3', '3'],
+  ['fourth', '4th', 'four', 'number four', 'option four', 'option 4', '4'],
+];
+
+/** Answers that only mean something while a recovery / confirm bar is showing. */
+function pendingRule(t, raw, ctx) {
+  if (!t && /^\s*(?:ok|okay|alright|all right)\s*[.!]?\s*$/i.test(raw)) return A('CONFIRM_RECOVERY');
+  if (re('yes|yeah|yep|yup|sure|confirm(?:ed)?|confirm cancel|do it|go ahead|correct|thats right|right|yes (?:please|confirm|do it|cancel(?: them| all| all timers| the timers)?)')
+    .test(t)) return A('CONFIRM_RECOVERY');
+  if (re('no|nope|never ?mind|keep(?: them| it| the timers| timers| my timers| all| going)?|dont|do not|cancel(?: that| it)?|forget it|dismiss|leave it|no cancel|stop|close')
+    .test(t)) return A('DISMISS_RECOVERY');
+  const ord = t.replace(/^(?:the |pick |choose |select |open )+/, '');
+  const ordShort = ord.replace(/ (?:one|option)$/, ''); // "the second one" → "second"; "number one" stays
+  const idx = ORDINALS.findIndex((words) => words.includes(ord) || words.includes(ordShort));
+  if (idx >= 0) return A('CONFIRM_RECOVERY', { index: idx });
+  if (Array.isArray(ctx.recoveryLabels)) {
+    const said = normaliseText(t);
+    const i = ctx.recoveryLabels.findIndex((l) => said && normaliseText(l) === said);
+    if (i >= 0) return A('CONFIRM_RECOVERY', { index: i });
+  }
+  return null;
+}
+
+const UNDO_RE = re('undo(?: that| it| please| the last(?: one| command| action)?| last(?: command| action)?)?|cancel that|cancel (?:the )?last(?: command| action| one)?|wrong command|wrong one|that was wrong|take (?:that|it) back|oops(?: undo)?|whoops|revert(?: that)?|go back one command');
+
+/** "another minute" → "1 minute" so parseDuration accepts a bare unit. */
+const durationOf = (s) => parseDuration(/^(?:minute|min|second|sec)s?$/.test(s) ? `1 ${s}` : s);
+
+/** Timer + ingredient commands valid on every screen (timers keep running everywhere). */
+function anyScreenRule(t) {
+  if (re('(?:cancel|stop|delete|remove|clear|end|dismiss|kill)(?: the| my| all| all the| all of the| all my)? timers?|timers? (?:off|cancel)|no timers?|all timers off')
+    .test(t)) return A('TIMER_CANCEL_ALL');
+
+  let m = t.match(/^(?:add|plus|extend(?: (?:the|my) timer)?(?: by)?|another|one more)\s+(.+?)(?:\s+(?:more|extra))?(?:\s+(?:to|on)(?: the| my)? timers?)?$/)
+    || t.match(/^(.+?)\s+(?:more|extra)(?:\s+(minutes?|seconds?|mins?|secs?))?(?:\s+(?:on|to)(?: the| my)? timers?)?$/);
+  if (m && !/\b(?:timer|alarm|countdown)\b/.test(m[1])) {
+    const ms = durationOf(m[2] ? `${m[1]} ${m[2]}` : m[1]);
+    if (ms) return A('TIMER_ADJUST', { deltaMs: ms });
+  }
+  m = t.match(/^(?:minus|subtract|remove|take off|take away|cut|less|reduce(?: (?:the|my) timer)?(?: by)?|shorten(?: (?:the|my) timer)?(?: by)?)\s+(.+?)(?:\s+(?:from|off)(?: the| my)? timers?)?$/)
+    || t.match(/^take\s+(.+?)\s+off(?: the| my)?(?: timers?)?$/);
+  if (m && !/\b(?:timer|alarm|countdown)\b/.test(m[1])) {
+    const ms = durationOf(m[1]);
+    if (ms) return A('TIMER_ADJUST', { deltaMs: -ms });
+  }
+
+  if (re('check(?: the| my)?(?: timers?| time)|timers? (?:status|check|left)|(?:how much )?time (?:is )?(?:left|remaining)|remaining time|how much time(?: is| do i have)?(?: left| remaining)?|how long(?: is)?(?: left| remaining)|how much longer|whats left(?: on the timers?)?|how long until (?:the )?timer')
+    .test(t)) return A('TIMER_CHECK');
+  if (re('(?:open|show|view|see|manage|display)(?: me)?(?: the| my| all)? timers?(?: panel| list)?|timers? panel|my timers|all timers')
+    .test(t)) return A('OPEN_TIMER_PANEL');
+  if (re('(?:close|hide)(?: the| my)? timers?(?: panel| list)?').test(t)) return A('CLOSE_TIMER_PANEL');
+
+  if (re('read(?: out| me)?(?: the)?(?: step)? ingredients?(?: for (?:this|the) step| please| list)?|(?:what|which) ingredients(?: do i need| are needed)? (?:for|in) (?:this|the) step|step ingredients|ingredients for (?:this|the) step|what do i need for (?:this|the) step|what goes in(?: this step)?|whats in this step|say (?:the )?ingredients')
+    .test(t)) return A('READ_INGREDIENTS');
+  return null;
+}
+
+// ------------------------------------------------------------------ "Did you mean…?" suggestions
+
+/**
+ * 2–3 executable suggestions for an utterance that was not understood:
+ * keyword fragments first (tim/min → timer, ing/how much → ingredients,
+ * back/ex → previous/exit, a dish-like word → "Open <dish>" …), then the
+ * screen's most frequent commands. Each = { label, action }; labels are
+ * speakable commands that parse back to the same action on that screen.
+ */
+export function suggestForUnrecognised(transcript, ctx = {}) {
+  const c = ctx ?? {};
+  const screen = Object.values(SCREEN).includes(c.screen) ? c.screen : SCREEN.HOME;
+  const t = normaliseTranscript(transcript);
+  const focus = screen === SCREEN.FOCUS;
+  const overview = screen === SCREEN.OVERVIEW;
+  const home = screen === SCREEN.HOME;
+  const out = [];
+  const add = (label, action) => {
+    if (out.length < 3 && !out.some((o) => o.label === label)) out.push({ label, action });
+  };
+  const has = (rx) => rx.test(t);
+
+  if (has(/\b(?:tim|min|sec|clock|alarm|count|hour)/)) {
+    if (focus) add('Set timer for 5 minutes', A('TIMER_ADD', { durationMs: 300000, label: timerLabel(c, 300000) }));
+    add('Check timer', A('TIMER_CHECK'));
+    if (focus) add('Add 1 minute', A('TIMER_ADJUST', { deltaMs: 60000 }));
+  }
+  if ((focus || overview) && has(/\b(?:ing|how much|need|what do|quant|amount)/)) {
+    add('Read ingredients', A('READ_INGREDIENTS'));
+    if (focus) add('Ingredients', A('OPEN_INGREDIENTS'));
+  }
+  if (has(/\b(?:back|ex|prev|leav|return|quit)/)) {
+    if (focus) { add('Go back', A('PREV_STEP')); add('Exit', A('EXIT_FOCUS')); }
+    if (overview) add('Back', A('BACK'));
+  }
+  if (focus && has(/\b(?:nex|skip|done|fin|forw)/)) add('Next step', A('NEXT_STEP'));
+  if (has(/\b(?:rea|rep|again|say)/)) {
+    if (focus) add('Repeat', A('TTS_REPEAT'));
+    if (overview) add('Read aloud', A('TTS_PLAY'));
+  }
+  if (has(/\b(?:und|wron|oop|mist)/)) add('Undo', A('UNDO'));
+  if (home) {
+    if (has(/\b(?:eas|simp|begin)/)) add('Easy recipes', A('SET_FILTER', { filter: 'easy' }));
+    if (has(/\b(?:med|inter|mod)/)) add('Medium recipes', A('SET_FILTER', { filter: 'medium' }));
+    if (has(/\b(?:har|dif|adv)/)) add('Hard recipes', A('SET_FILTER', { filter: 'hard' }));
+    if (has(/\b(?:qui|fast)/)) add('Quick recipes', A('SET_FILTER', { filter: 'quick' }));
+  }
+  if (home || overview) { // dish-like fragment: "fride rice" → Open Fried Rice
+    const words = t.split(' ').filter((w) => w.length >= 3).map((w) => w.slice(0, 3));
+    for (const r of RECIPES) {
+      if (NAME_WORDS.get(r.id).some((n) => words.some((w) => n.startsWith(w)))) add(`Open ${r.name}`, A('OPEN_RECIPE', { id: r.id }));
+    }
+  }
+  for (const d of defaultSuggestions({ screen, completed: !!c.completed })) add(d.label, d.action);
+  return out;
 }
 
 // ------------------------------------------------------------------ public entry
@@ -338,9 +491,19 @@ export function parseCommand(transcript, ctx = { screen: SCREEN.HOME }) {
   const c = ctx ?? {};
   const screen = Object.values(SCREEN).includes(c.screen) ? c.screen : SCREEN.HOME;
   const t = normaliseTranscript(transcript);
-  const tag = (a) => ({ ...a, source: 'voice' });
+  const tag = (a) => (a.type === 'UNRECOGNISED'
+    ? { ...a, suggestions: suggestForUnrecognised(transcript, { ...c, screen }), source: 'voice' }
+    : { ...a, source: 'voice' });
 
-  if (!t) return tag(unrec(transcript, DEFAULT_HINT[screen]));
+  // Error recovery first: answers to a showing recovery bar, then global UNDO.
+  if (c.hasPendingConfirm) {
+    const answer = pendingRule(t, String(transcript ?? ''), c);
+    if (answer) return tag(answer);
+  }
+  if (!t) return tag(unrec(transcript, DEFAULT_HINT[screen], 'empty'));
+  if (UNDO_RE.test(t)) return tag(A('UNDO'));
+  const any = anyScreenRule(t);
+  if (any) return tag(any);
 
   // Home navigation. In Focus "go home" maps to EXIT_FOCUS (handled in focusRule)
   // so a stray "home" never throws away the cooking position in one step.
@@ -356,14 +519,17 @@ export function parseCommand(transcript, ctx = { screen: SCREEN.HOME }) {
   if (!action) {
     // Screen-specific nudges for commands that exist elsewhere.
     let hint = DEFAULT_HINT[screen];
+    let reason = 'not-understood';
     if (screen !== SCREEN.FOCUS && /\b(?:timer|next|previous)\b/.test(t)) {
       hint = screen === SCREEN.OVERVIEW
         ? 'Say "Start cooking" first, then "Next step" or "Set timer for 5 minutes"'
         : 'Open a recipe and say "Start cooking" first';
+      reason = 'wrong-screen';
     } else if (screen === SCREEN.FOCUS && /^(?:open|search|find|show me)\b/.test(t)) {
       hint = 'Say "Exit" to leave cooking mode first';
+      reason = 'wrong-screen';
     }
-    action = unrec(transcript, hint);
+    action = unrec(transcript, hint, reason);
   }
   return tag(action);
 }
