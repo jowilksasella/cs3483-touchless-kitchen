@@ -12,9 +12,22 @@ import { RECIPES, getRecipe, searchRecipes } from './recipes.js';
 
 export const SCREENS = Object.freeze({ HOME: 'home', OVERVIEW: 'overview', FOCUS: 'focus' });
 export const FONT_LEVELS = Object.freeze([0.85, 1.0, 1.2, 1.4, 1.6]);
-export const FILTERS = Object.freeze(['all', 'quick', 'saved']);
+// Home toolbar shows All / Easy / Medium / Hard / Saved; 'quick' stays reachable by voice.
+export const FILTERS = Object.freeze(['all', 'easy', 'medium', 'hard', 'quick', 'saved']);
 export const TTS_RATES = Object.freeze([0.9, 1.0, 1.15]);
 export const TTS_STATUSES = Object.freeze(['idle', 'speaking', 'paused', 'muted']);
+/** TIMER_ADJUST never shortens a timer below this (protects against an accidental "minus" zeroing it). */
+export const TIMER_MIN_MS = 10_000;
+/** Actions that record a one-level undo snapshot when they succeed (feedback kind 'ok'). */
+export const UNDOABLE_ACTIONS = Object.freeze([
+  'OPEN_RECIPE', 'BACK', 'GO_HOME', 'START_COOKING', 'EXIT_FOCUS', 'NEXT_STEP', 'PREV_STEP', 'SWIPE',
+  'SAVE', 'UNSAVE', 'TOGGLE_SAVE', 'SEARCH', 'SET_FILTER',
+  'OPEN_INGREDIENTS', 'CLOSE_INGREDIENTS', 'TOGGLE_INGREDIENTS',
+  'OPEN_TIMER_PANEL', 'CLOSE_TIMER_PANEL', 'TOGGLE_TIMER_PANEL',
+  'FONT_UP', 'FONT_DOWN', 'SET_FONT',
+  'TIMER_ADD', 'TIMER_ADJUST', 'TIMER_PAUSE', 'TIMER_RESUME', 'TIMER_CANCEL', 'TIMER_CANCEL_ALL',
+]);
+const UNDOABLE = new Set(UNDOABLE_ACTIONS);
 
 const DEFAULT_FONT_LEVEL = 1;
 
@@ -33,12 +46,16 @@ export function initialState(opts = { saved: [] }) {
     stepIndex: 0,
     completed: false,
     ingredientsOpen: false,
+    timersOpen: false,
     fontLevel: DEFAULT_FONT_LEVEL,
     timers: [],
     nextTimerId: 1,
     tts: { status: 'idle', rate: 1.0 },
     effects: [],
     lastFeedback: null,
+    // Round 2 — error recovery (see HANDOFF ADR 26):
+    undoEntry: null, // { label, actionType, timersChanged, prev: {core fields} } — one level, never nested
+    recovery: null, // { kind:'unrecognised'|'confirm', transcript, reason, message, options:[{label, action}] }
   };
 }
 
@@ -89,7 +106,7 @@ function enterStep(state, action, index) {
   return ok(next, action, `Step ${index + 1} of ${recipe.steps.length}`, effects);
 }
 
-/** Leaving FOCUS (or Overview) — stop reading, close the drawer. */
+/** Leaving FOCUS (or Overview) — stop reading, close the drawer and the timer panel. */
 function leaveCooking(state, screen) {
   return {
     ...state,
@@ -97,8 +114,53 @@ function leaveCooking(state, screen) {
     stepIndex: 0,
     completed: false,
     ingredientsOpen: false,
+    timersOpen: false,
     tts: isMuted(state) ? state.tts : { ...state.tts, status: 'idle' },
   };
+}
+
+/** Speak `text` unless muted: returns the state (tts → speaking) and the effects to append. */
+function withSpeech(state, text) {
+  if (isMuted(state)) return { state, effects: [] };
+  return {
+    state: { ...state, tts: { ...state.tts, status: 'speaking' } },
+    effects: [{ kind: 'cancelSpeech' }, { kind: 'speak', text }],
+  };
+}
+
+/** "4 minutes 12 seconds" — for speech (formatDuration is the short on-screen form). */
+function spokenDuration(ms) {
+  const total = Math.max(0, Math.round(ms / 1000));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  const parts = [];
+  if (m) parts.push(`${m} minute${m === 1 ? '' : 's'}`);
+  if (s || !m) parts.push(`${s} second${s === 1 ? '' : 's'}`);
+  return parts.join(' ');
+}
+
+/** Live remaining time of a timer (running ones need `now`, else the last ticked value). */
+function liveRemaining(t, now) {
+  if (t.done) return 0;
+  if (t.paused || !Number.isFinite(now)) return t.remainingMs;
+  return Math.max(0, t.endAt - now);
+}
+
+/** Done first, then least time left (same order as derive().activeTimers). */
+function sortedTimers(timers, now) {
+  return timers
+    .map((t) => ({ ...t, remainingMs: liveRemaining(t, now) }))
+    .sort((a, b) => Number(b.done) - Number(a.done) || a.remainingMs - b.remainingMs);
+}
+
+function stepIngredientList(recipe, index) {
+  const step = recipe.steps[index];
+  return step ? step.ingredients.map((name) => recipe.ingredients.find((i) => i.name === name) ?? { name, qty: '' }) : [];
+}
+
+/** "a; b; and c" for speech. */
+function joinSpoken(items) {
+  return items.length <= 1 ? items.join('') : `${items.slice(0, -1).join('; ')}; and ${items[items.length - 1]}`;
 }
 
 export function formatDuration(ms) {
@@ -219,7 +281,10 @@ function search(state, action) {
 function setFilter(state, action) {
   if (!FILTERS.includes(action.filter)) return fail(state, action, 'Unknown filter');
   if (action.filter === state.filter) return hint(state, action, `Already showing ${action.filter}`, { sound: null });
-  const label = { all: 'all recipes', quick: 'quick recipes (15 min or less)', saved: 'saved recipes' }[action.filter];
+  const label = {
+    all: 'all recipes', easy: 'easy recipes', medium: 'medium recipes', hard: 'hard recipes',
+    quick: 'quick recipes (15 min or less)', saved: 'saved recipes',
+  }[action.filter];
   return ok({ ...state, filter: action.filter }, action, `Showing ${label}`);
 }
 
@@ -316,6 +381,268 @@ function timerCancel(state, action) {
   return ok({ ...state, timers }, action, targets.size === 1 ? 'Timer cancelled' : `${targets.size} timers cancelled`);
 }
 
+/** High-risk: with ≥ 2 active timers ask first (confirm recovery) unless `force`. */
+function timerCancelAll(state, action) {
+  const active = state.timers.filter((t) => !t.done);
+  if (active.length >= 2 && !action.force) {
+    const message = `Cancel all ${active.length} active timers?`;
+    const recovery = {
+      kind: 'confirm',
+      transcript: String(action.transcript ?? ''),
+      reason: 'cancel-all-timers',
+      message,
+      options: [
+        { label: 'Confirm cancel', action: { type: 'TIMER_CANCEL_ALL', force: true } },
+        { label: 'Keep timers', action: { type: 'DISMISS_RECOVERY' } },
+      ],
+    };
+    const sp = withSpeech({ ...state, recovery }, `${message} Say "Confirm" or "No".`);
+    return hint(sp.state, action, message, { sound: null, effects: sp.effects });
+  }
+  const { id, ...rest } = action; // all timers, including finished ones
+  return timerCancel(state, rest);
+}
+
+/** ± time on one timer (`id`, default = the active timer closest to done); never below TIMER_MIN_MS. */
+function timerAdjust(state, action) {
+  const { deltaMs, now } = action;
+  if (!Number.isFinite(deltaMs) || deltaMs === 0) return fail(state, action, 'Unknown timer change');
+  const candidates = sortedTimers(state.timers.filter((t) => !t.done && (action.id ? t.id === action.id : true)), now);
+  if (!candidates.length) return hint(state, action, 'No active timer to adjust. Say "Set timer for 5 minutes"');
+  const target = candidates[0];
+  if (!target.paused && !Number.isFinite(now)) return fail(state, action, 'Timer needs the current time');
+  const rem = target.remainingMs;
+  let newRem = rem + deltaMs;
+  let clamped = false;
+  if (deltaMs < 0) {
+    if (rem <= TIMER_MIN_MS) return hint(state, action, `${target.label} is already at the 10 s minimum`);
+    if (newRem < TIMER_MIN_MS) { newRem = TIMER_MIN_MS; clamped = true; }
+  }
+  const applied = newRem - rem;
+  const timers = state.timers.map((t) => (t.id !== target.id ? t : {
+    ...t,
+    remainingMs: newRem,
+    durationMs: Math.max(newRem, t.durationMs + applied),
+    endAt: t.paused ? null : now + newRem,
+  }));
+  const message = clamped
+    ? `${target.label} shortened to the 10 s minimum`
+    : applied > 0 ? `Added ${formatDuration(applied)} to ${target.label}` : `Removed ${formatDuration(-applied)} from ${target.label}`;
+  return ok({ ...state, timers }, action, message);
+}
+
+/** Eyes-free status: speak every timer's time left. Changes no timer. */
+function timerCheck(state, action) {
+  if (!state.timers.length) {
+    const message = 'No active timers. Say "Set timer for 5 minutes".';
+    const sp = withSpeech(state, message);
+    return hint(sp.state, action, message, { sound: null, effects: sp.effects });
+  }
+  const list = sortedTimers(state.timers, action.now);
+  const shown = list.map((t) => (t.done ? `done — ${t.label}` : `${formatDuration(t.remainingMs)}${t.paused ? ' (paused)' : ''} — ${t.label}`));
+  const said = list.map((t) => (t.done
+    ? `${t.label} is finished.`
+    : `${spokenDuration(t.remainingMs)} left on ${t.label}${t.paused ? ', paused' : ''}.`));
+  const sp = withSpeech(state, said.join(' '));
+  return ok(sp.state, action, `Time left: ${shown.join('; ')}`, sp.effects);
+}
+
+function setTimerPanel(state, action, want) {
+  if (state.screen !== SCREENS.FOCUS) return hint(state, action, 'The timer panel opens in cooking mode');
+  const open = want === 'toggle' ? !state.timersOpen : want;
+  if (open === state.timersOpen) {
+    return hint(state, action, open ? 'Timers already open' : 'Timers already closed', { sound: null });
+  }
+  return ok({ ...state, timersOpen: open }, action, open ? 'Timers' : 'Timers closed');
+}
+
+// ---- ingredients read-out
+
+/** Focus: this step's ingredients with quantities; Overview (or after the last step): the full list. */
+function readIngredients(state, action) {
+  const recipe = currentRecipe(state);
+  if (!recipe || state.screen === SCREENS.HOME) return hint(state, action, 'Open a recipe first');
+  const shown = (i) => (i.qty ? `${i.name} (${i.qty})` : i.name);
+  const said = (i) => (i.qty ? `${i.name}, ${i.qty}` : i.name);
+  let items;
+  let subject;
+  if (state.screen === SCREENS.FOCUS && !state.completed) {
+    items = stepIngredientList(recipe, state.stepIndex);
+    subject = `Step ${state.stepIndex + 1}`;
+    if (!items.length) {
+      const message = 'No new ingredients for this step. Say "Ingredients" to view the full list.';
+      const sp = withSpeech(state, message);
+      return hint(sp.state, action, message, { sound: null, effects: sp.effects });
+    }
+  } else {
+    items = recipe.ingredients;
+    subject = recipe.name;
+  }
+  const sp = withSpeech(state, `${subject} needs ${joinSpoken(items.map(said))}.`);
+  return ok(sp.state, action, `${subject} needs: ${items.map(shown).join(' · ')}`, sp.effects);
+}
+
+// ---- error recovery: undo, unrecognised suggestions, confirmations
+
+/** Default 2–3 executable suggestions for the current screen (labels are speakable commands). */
+export function defaultSuggestions({ screen, completed = false } = {}) {
+  if (screen === SCREENS.FOCUS) {
+    return completed
+      ? [
+        { label: 'Exit', action: { type: 'EXIT_FOCUS' } },
+        { label: 'Go back', action: { type: 'PREV_STEP' } },
+        { label: 'Repeat', action: { type: 'TTS_REPEAT' } },
+      ]
+      : [
+        { label: 'Next step', action: { type: 'NEXT_STEP' } },
+        { label: 'Repeat', action: { type: 'TTS_REPEAT' } },
+        { label: 'Ingredients', action: { type: 'OPEN_INGREDIENTS' } },
+      ];
+  }
+  if (screen === SCREENS.OVERVIEW) {
+    return [
+      { label: 'Start cooking', action: { type: 'START_COOKING' } },
+      { label: 'Read ingredients', action: { type: 'READ_INGREDIENTS' } },
+      { label: 'Back', action: { type: 'BACK' } },
+    ];
+  }
+  return [
+    { label: 'Show all', action: { type: 'SET_FILTER', filter: 'all' } },
+    { label: 'Easy recipes', action: { type: 'SET_FILTER', filter: 'easy' } },
+    { label: 'Open fried rice', action: { type: 'OPEN_RECIPE', id: 'fried-rice' } },
+  ];
+}
+
+/** Keep only well-formed, JSON-safe options (max 3 suggestions). */
+function cleanOptions(list, max = 3) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((o) => o && typeof o.label === 'string' && o.label.trim() && o.action && typeof o.action.type === 'string')
+    .slice(0, max)
+    .map((o) => ({ label: o.label.trim(), action: JSON.parse(JSON.stringify(o.action)) }));
+}
+
+const SNAPSHOT_FIELDS = ['screen', 'recipeId', 'query', 'filter', 'saved', 'stepIndex', 'completed',
+  'ingredientsOpen', 'timersOpen', 'fontLevel', 'timers', 'nextTimerId', 'tts'];
+
+/** Core fields only (never undoEntry / recovery / effects / feedback); running timers store live time left. */
+function snapshot(state, now) {
+  const prev = {};
+  for (const k of SNAPSHOT_FIELDS) prev[k] = state[k];
+  prev.timers = state.timers.map((t) => (!t.done && !t.paused && Number.isFinite(now)
+    ? { ...t, remainingMs: Math.max(0, t.endAt - now) }
+    : t));
+  return prev;
+}
+
+function undoLabel(prev, action, next) {
+  switch (action.type) {
+    case 'OPEN_RECIPE': return 'Open recipe';
+    case 'GO_HOME': return 'Go home';
+    case 'START_COOKING': return 'Start cooking';
+    case 'EXIT_FOCUS': return 'Exit cooking';
+    case 'NEXT_STEP': return 'Next step';
+    case 'PREV_STEP': return 'Previous step';
+    case 'BACK': return prev.screen === SCREENS.FOCUS ? 'Previous step' : 'Back';
+    case 'SWIPE':
+      if (prev.screen === SCREENS.FOCUS) return action.dir === 'left' ? 'Next step' : 'Previous step';
+      return 'Back';
+    case 'SAVE': case 'UNSAVE': case 'TOGGLE_SAVE':
+      return next.saved.length > prev.saved.length ? 'Save recipe' : 'Remove from Saved';
+    case 'SEARCH': return 'Search';
+    case 'SET_FILTER': return 'Change filter';
+    case 'OPEN_INGREDIENTS': case 'CLOSE_INGREDIENTS': case 'TOGGLE_INGREDIENTS':
+      return next.ingredientsOpen ? 'Open ingredients' : 'Close ingredients';
+    case 'OPEN_TIMER_PANEL': case 'CLOSE_TIMER_PANEL': case 'TOGGLE_TIMER_PANEL':
+      return next.timersOpen ? 'Open timers' : 'Close timers';
+    case 'FONT_UP': case 'FONT_DOWN': case 'SET_FONT': return 'Text size';
+    case 'TIMER_ADD': return 'Add timer';
+    case 'TIMER_ADJUST': return 'Adjust timer';
+    case 'TIMER_PAUSE': return 'Pause timer';
+    case 'TIMER_RESUME': return 'Resume timer';
+    case 'TIMER_CANCEL': case 'TIMER_CANCEL_ALL':
+      return prev.timers.length - next.timers.length > 1 ? 'Cancel all timers' : 'Cancel timer';
+    default: return 'Last action';
+  }
+}
+
+function undo(state, action) {
+  const entry = state.undoEntry;
+  if (!entry) return hint(state, action, 'Nothing to undo');
+  const p = entry.prev;
+  const next = {
+    ...state,
+    screen: p.screen,
+    recipeId: p.recipeId,
+    query: p.query,
+    filter: p.filter,
+    saved: p.saved,
+    stepIndex: p.stepIndex,
+    completed: p.completed,
+    ingredientsOpen: p.ingredientsOpen,
+    timersOpen: p.timersOpen,
+    fontLevel: p.fontLevel,
+    undoEntry: null,
+  };
+  // Timers are restored only when the undone action changed them (undoing "Next step"
+  // must not rewind running timers). Running ones continue from the time they showed
+  // at the mistaken command: endAt = now + remainingMs (no jump).
+  if (entry.timersChanged) {
+    const now = action.now;
+    next.timers = p.timers.map((t) => (!t.done && !t.paused && Number.isFinite(now) ? { ...t, endAt: now + t.remainingMs } : t));
+    next.nextTimerId = p.nextTimerId;
+  }
+  // tts (mute / rate) is deliberately NOT restored: a mute after the action stays a mute.
+  const effects = [];
+  if (p.saved.join('|') !== state.saved.join('|')) effects.push({ kind: 'persistSaved', saved: p.saved });
+  const backToStep = p.screen === SCREENS.FOCUS && !p.completed && getRecipe(p.recipeId);
+  const sp = withSpeech(next, backToStep ? `Undone. Back to step ${p.stepIndex + 1}.` : `Undone: ${entry.label}.`);
+  return ok(sp.state, action, `Undone: ${entry.label}`, [...effects, ...sp.effects]);
+}
+
+/** Ambiguous "open egg": one match opens it, several ask the user to pick (≤ 3 dishes + Cancel). */
+function ambiguousOpen(state, action) {
+  const ids = [...new Set((Array.isArray(action.ids) ? action.ids : []).filter((id) => getRecipe(id)))];
+  if (!ids.length) return fail(state, action, `Recipe not found. ${homeHint(state)}`);
+  if (ids.length === 1) return reduce(state, { ...action, type: 'OPEN_RECIPE', id: ids[0] });
+  if (state.screen === SCREENS.FOCUS) return hint(state, action, 'Say "Exit" to leave cooking mode first');
+  const query = String(action.query ?? '').trim();
+  const picks = ids.slice(0, 3).map(getRecipe);
+  const message = `Multiple dishes match "${query}" — pick one or say the full name`;
+  const recovery = {
+    kind: 'confirm',
+    transcript: String(action.transcript ?? query),
+    reason: 'ambiguous-open',
+    message,
+    options: [
+      ...picks.map((r) => ({ label: r.name, action: { type: 'OPEN_RECIPE', id: r.id } })),
+      { label: 'Cancel', action: { type: 'DISMISS_RECOVERY' } },
+    ],
+  };
+  const names = picks.map((r) => r.name);
+  const sp = withSpeech({ ...state, recovery }, `Did you mean ${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}?`);
+  return hint(sp.state, action, message, { sound: null, effects: sp.effects });
+}
+
+/** Run option `index` (default 0) of the pending recovery; the bar closes either way. */
+function confirmRecovery(state, action) {
+  const rec = state.recovery;
+  if (!rec) return hint(state, action, 'Nothing to confirm', { sound: null });
+  const index = action.index ?? 0;
+  if (!Number.isInteger(index) || index < 0) return fail(state, action, 'Unknown option');
+  const opt = rec.options[index];
+  if (!opt) return hint(state, action, `There is no option ${index + 1}`);
+  if (opt.action.type === 'DISMISS_RECOVERY') return dismissRecovery(state, action);
+  const inner = { ...opt.action, source: source(action) };
+  if (Number.isFinite(action.now)) inner.now = action.now;
+  return reduce({ ...state, recovery: null }, inner);
+}
+
+function dismissRecovery(state, action) {
+  if (!state.recovery) return hint(state, action, 'Nothing to cancel', { sound: null });
+  return ok({ ...state, recovery: null }, action, 'Cancelled — nothing changed');
+}
+
 // ---- text-to-speech
 
 function readableText(state) {
@@ -383,7 +710,16 @@ function unrecognised(state, action) {
   const heard = String(action.transcript ?? '').trim();
   const suggestion = action.hint || homeHint(state);
   const msg = heard ? `Didn't catch "${heard}". ${suggestion}` : `Not recognised. ${suggestion}`;
-  return fail(state, action, msg);
+  let options = cleanOptions(action.suggestions);
+  if (options.length < 2) options = defaultSuggestions(state);
+  const recovery = {
+    kind: 'unrecognised',
+    transcript: heard,
+    reason: String(action.reason ?? 'not-understood'),
+    message: msg,
+    options,
+  };
+  return { ...fail(state, action, msg), recovery };
 }
 
 function reset(state, action) {
@@ -395,6 +731,36 @@ function reset(state, action) {
 
 export function reduce(state, action) {
   if (!action || typeof action.type !== 'string') return { ...state, effects: [] };
+  return finalize(state, route(state, action), action);
+}
+
+/**
+ * Cross-cutting rules applied after every handler:
+ *  - a successful (feedback 'ok') undoable action records a one-level undo snapshot;
+ *  - any successful action clears a pending recovery bar.
+ * Hints / errors leave both untouched.
+ */
+function finalize(prev, next, action) {
+  if (next === prev) return next; // cheap TIMER_TICK path
+  const succeeded = next.lastFeedback !== prev.lastFeedback && next.lastFeedback?.kind === 'ok';
+  if (!succeeded) return next;
+  let out = next;
+  if (UNDOABLE.has(action.type)) {
+    out = {
+      ...out,
+      undoEntry: {
+        label: undoLabel(prev, action, next),
+        actionType: action.type,
+        timersChanged: next.timers !== prev.timers || next.nextTimerId !== prev.nextTimerId,
+        prev: snapshot(prev, action.now),
+      },
+    };
+  }
+  if (out.recovery) out = { ...out, recovery: null };
+  return out;
+}
+
+function route(state, action) {
   switch (action.type) {
     case 'OPEN_RECIPE': return openRecipe(state, action);
     case 'BACK': return back(state, action);
@@ -420,6 +786,17 @@ export function reduce(state, action) {
     case 'TIMER_PAUSE': return timerPause(state, action);
     case 'TIMER_RESUME': return timerResume(state, action);
     case 'TIMER_CANCEL': return timerCancel(state, action);
+    case 'TIMER_CANCEL_ALL': return timerCancelAll(state, action);
+    case 'TIMER_ADJUST': return timerAdjust(state, action);
+    case 'TIMER_CHECK': return timerCheck(state, action);
+    case 'OPEN_TIMER_PANEL': return setTimerPanel(state, action, true);
+    case 'CLOSE_TIMER_PANEL': return setTimerPanel(state, action, false);
+    case 'TOGGLE_TIMER_PANEL': return setTimerPanel(state, action, 'toggle');
+    case 'READ_INGREDIENTS': return readIngredients(state, action);
+    case 'UNDO': return undo(state, action);
+    case 'AMBIGUOUS_OPEN': return ambiguousOpen(state, action);
+    case 'CONFIRM_RECOVERY': return confirmRecovery(state, action);
+    case 'DISMISS_RECOVERY': return dismissRecovery(state, action);
     case 'TTS_PLAY': return ttsSpeak(state, action, 'Reading');
     case 'TTS_REPEAT': return ttsSpeak(state, action, 'Repeating');
     case 'TTS_PAUSE': return ttsPause(state, action);
@@ -459,6 +836,9 @@ function visibleRecipes(state) {
   let list = searchRecipes(state.query, RECIPES);
   if (state.filter === 'quick') list = list.filter((r) => r.tags.includes('quick'));
   else if (state.filter === 'saved') list = list.filter((r) => state.saved.includes(r.id));
+  else if (state.filter === 'easy' || state.filter === 'medium' || state.filter === 'hard') {
+    list = list.filter((r) => r.difficultyId === state.filter);
+  }
   return list;
 }
 
@@ -471,15 +851,8 @@ export function derive(state, now) {
   const stepCount = recipe ? recipe.steps.length : 0;
   const inFocus = state.screen === SCREENS.FOCUS && !!recipe;
   const step = inFocus && !state.completed ? recipe.steps[state.stepIndex] : null;
-  const stepIngredients = step
-    ? step.ingredients.map((name) => recipe.ingredients.find((i) => i.name === name) ?? { name, qty: '' })
-    : [];
-  const timers = state.timers
-    .map((t) => ({
-      ...t,
-      remainingMs: !t.done && !t.paused && Number.isFinite(now) ? Math.max(0, t.endAt - now) : t.remainingMs,
-    }))
-    .sort((a, b) => Number(b.done) - Number(a.done) || a.remainingMs - b.remainingMs);
+  const stepIngredients = step ? stepIngredientList(recipe, state.stepIndex) : [];
+  const timers = sortedTimers(state.timers, now);
   return {
     screen: state.screen,
     recipe,
@@ -496,6 +869,10 @@ export function derive(state, now) {
     visibleRecipes: visibleRecipes(state),
     fontScale: FONT_LEVELS[state.fontLevel] ?? FONT_LEVELS[DEFAULT_FONT_LEVEL],
     activeTimers: timers,
+    timersOpen: !!state.timersOpen,
+    canUndo: !!state.undoEntry,
+    undoLabel: state.undoEntry?.label ?? null,
+    recovery: state.recovery ?? null,
     tts: state.tts,
     lastFeedback: state.lastFeedback,
   };

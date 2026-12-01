@@ -2,8 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { RECIPES, searchRecipes, getRecipe } from '../js/recipes.js';
-import { SCREENS, FONT_LEVELS, initialState, reduce, createStore, derive } from '../js/state.js';
+import {
+  RECIPES, searchRecipes, getRecipe, DIFFICULTIES, difficultyRank, difficultyMeta, groupByDifficulty,
+} from '../js/recipes.js';
+import { SCREENS, FONT_LEVELS, FILTERS, TIMER_MIN_MS, initialState, reduce, createStore, derive } from '../js/state.js';
 
 /** Apply actions in order, return the final state. */
 const run = (state, ...actions) => actions.reduce((s, a) => reduce(s, a), state);
@@ -275,4 +277,282 @@ test('createStore dispatch / subscribe / unsubscribe', () => {
   assert.deepEqual(seen, [['overview', 'OPEN_RECIPE']]);
   assert.equal(store.getState().screen, SCREENS.FOCUS);
   assert.equal(derive(store.getState()).canPrev, false);
+});
+
+// ================================================================== Round 2 (#R2-1)
+
+const T0 = 1_000_000;
+const withTimer = (s, ms, label, now = T0) => reduce(s, { type: 'TIMER_ADD', durationMs: ms, label, now });
+const ids = (s) => derive(s).visibleRecipes.map((r) => r.id);
+
+test('difficulty: 3 easy / 3 medium / 2 hard, metadata, rank and grouping', () => {
+  const by = (d) => RECIPES.filter((r) => r.difficultyId === d).map((r) => r.id);
+  assert.deepEqual(by('easy'), ['fried-rice', 'tomato-egg', 'salad']);
+  assert.deepEqual(by('medium'), ['pancakes', 'corn-soup', 'curry']);
+  assert.deepEqual(by('hard'), ['beef-stew', 'cookies']);
+  assert.deepEqual(DIFFICULTIES.map((d) => [d.id, d.label, d.labelZh, d.dots]),
+    [['easy', 'Easy', '簡單', '●○○'], ['medium', 'Medium', '中等', '●●○'], ['hard', 'Hard', '困難', '●●●']]);
+  assert.deepEqual(DIFFICULTIES.map((d) => [d.bg, d.fg]), [['#DCEBE5', '#1F5244'], ['#F6E9D2', '#7A4B12'], ['#F7E2D6', '#9E3410']]);
+  for (const r of RECIPES) {
+    assert.equal(r.difficulty, difficultyMeta(r.difficultyId).label, r.id); // display label kept for existing views
+    assert.equal(r.difficultyZh, difficultyMeta(r).labelZh, r.id);
+    assert.doesNotMatch(r.svg, /#F1F1F1/i, `${r.id}: no cold grey backdrop`);
+    assert.match(r.svg, /var\(--art-bg, transparent\)/);
+  }
+  assert.deepEqual([difficultyRank('easy'), difficultyRank('Medium'), difficultyRank(getRecipe('cookies')), difficultyRank('x')], [0, 1, 2, -1]);
+  const groups = groupByDifficulty();
+  assert.deepEqual(groups.map((g) => [g.id, g.recipes.length, g.minMinutes, g.maxMinutes]),
+    [['easy', 3, 10, 15], ['medium', 3, 20, 40], ['hard', 2, 35, 90]]);
+  assert.deepEqual(groupByDifficulty([getRecipe('curry')]).map((g) => g.recipes.length), [0, 1, 0]);
+  assert.deepEqual(RECIPES.map((r) => r.id).slice(0, 3), ['fried-rice', 'pancakes', 'tomato-egg'], 'library order unchanged');
+});
+
+test('difficulty filters: easy / medium / hard (+ quick kept for voice)', () => {
+  assert.deepEqual([...FILTERS], ['all', 'easy', 'medium', 'hard', 'quick', 'saved']);
+  let s = reduce(initialState(), { type: 'SET_FILTER', filter: 'easy' });
+  assert.deepEqual(ids(s), ['fried-rice', 'tomato-egg', 'salad']);
+  assert.equal(s.lastFeedback.message, 'Showing easy recipes');
+  s = reduce(s, { type: 'SET_FILTER', filter: 'medium' });
+  assert.deepEqual(ids(s), ['pancakes', 'corn-soup', 'curry']);
+  s = reduce(s, { type: 'SET_FILTER', filter: 'hard' });
+  assert.deepEqual(ids(s), ['beef-stew', 'cookies']);
+  assert.equal(reduce(s, { type: 'SET_FILTER', filter: 'hard' }).lastFeedback.message, 'Already showing hard');
+  s = run(s, { type: 'SEARCH', query: 'beef' });
+  assert.deepEqual(ids(s), ['beef-stew'], 'filter and search combine');
+});
+
+test('TIMER_ADJUST: +/- 1 min on the timer nearest to done, clamped at 10 s', () => {
+  let s = withTimer(inFocus(), 300_000, 'Fried Rice · Step 3');
+  s = withTimer(s, 60_000, 'Fried Rice · Step 2');
+  s = reduce(s, { type: 'TIMER_ADJUST', deltaMs: 60_000, now: T0 + 1_000 }); // default target = 59 s left
+  const t2 = s.timers.find((t) => t.id === 't2');
+  assert.equal(t2.remainingMs, 119_000);
+  assert.equal(t2.endAt, T0 + 1_000 + 119_000);
+  assert.equal(s.timers.find((t) => t.id === 't1').endAt, T0 + 300_000, 'other timer untouched');
+  assert.equal(s.lastFeedback.message, 'Added 1 min to Fried Rice · Step 2');
+  assert.deepEqual(sounds(s), ['confirm']);
+  s = reduce(s, { type: 'TIMER_ADJUST', id: 't1', deltaMs: -60_000, now: T0 + 1_000 });
+  assert.equal(s.timers.find((t) => t.id === 't1').remainingMs, 239_000);
+  assert.equal(s.lastFeedback.message, 'Removed 1 min from Fried Rice · Step 3');
+  s = reduce(s, { type: 'TIMER_ADJUST', id: 't2', deltaMs: -600_000, now: T0 + 2_000 });
+  assert.equal(s.timers.find((t) => t.id === 't2').remainingMs, TIMER_MIN_MS);
+  assert.equal(s.lastFeedback.message, 'Fried Rice · Step 2 shortened to the 10 s minimum');
+  const again = reduce(s, { type: 'TIMER_ADJUST', id: 't2', deltaMs: -60_000, now: T0 + 2_000 });
+  assert.equal(again.lastFeedback.kind, 'info');
+  assert.match(again.lastFeedback.message, /already at the 10 s minimum/);
+  assert.equal(reduce(initialState(), { type: 'TIMER_ADJUST', deltaMs: 60_000, now: T0 }).lastFeedback.kind, 'info');
+  assert.equal(reduce(s, { type: 'TIMER_ADJUST', deltaMs: 'x', now: T0 }).lastFeedback.kind, 'error');
+  // paused timer: only remainingMs changes, endAt stays null
+  let p = reduce(withTimer(initialState(), 120_000, 'Boil'), { type: 'TIMER_PAUSE', now: T0 + 20_000 });
+  p = reduce(p, { type: 'TIMER_ADJUST', deltaMs: 60_000 });
+  assert.deepEqual([p.timers[0].remainingMs, p.timers[0].endAt, p.timers[0].paused], [160_000, null, true]);
+});
+
+test('TIMER_CHECK speaks time left without changing timers; no timers -> spoken hint', () => {
+  const s0 = withTimer(inFocus(), 300_000, 'Fried Rice · Step 3');
+  const s = reduce(s0, { type: 'TIMER_CHECK', now: T0 + 47_800 });
+  assert.deepEqual(s.timers, s0.timers);
+  assert.deepEqual(speaks(s), ['4 minutes 12 seconds left on Fried Rice · Step 3.']);
+  assert.equal(s.lastFeedback.message, 'Time left: 4 min 12 s — Fried Rice · Step 3');
+  assert.deepEqual(sounds(s), ['confirm']);
+  const two = reduce(reduce(withTimer(s0, 30_000, 'Rest', T0), { type: 'TIMER_PAUSE', id: 't2', now: T0 }), { type: 'TIMER_CHECK', now: T0 + 1_000 });
+  assert.deepEqual(speaks(two), ['30 seconds left on Rest, paused. 4 minutes 59 seconds left on Fried Rice · Step 3.']);
+  const none = reduce(inFocus(), { type: 'TIMER_CHECK', now: T0 });
+  assert.equal(none.lastFeedback.kind, 'info');
+  assert.deepEqual(speaks(none), ['No active timers. Say "Set timer for 5 minutes".']);
+  const muted = reduce(reduce(s0, { type: 'TTS_MUTE_TOGGLE' }), { type: 'TIMER_CHECK', now: T0 });
+  assert.deepEqual(speaks(muted), []);
+  assert.match(muted.lastFeedback.message, /^Time left: 5 min/);
+});
+
+test('READ_INGREDIENTS: this step with quantities, none-hint, overview = full list', () => {
+  let s = inFocus(); // fried rice step 1
+  s = reduce(s, { type: 'READ_INGREDIENTS' });
+  assert.deepEqual(speaks(s), ['Step 1 needs Eggs, 2; and Salt, 1 pinch.']);
+  assert.equal(s.lastFeedback.message, 'Step 1 needs: Eggs (2) · Salt (1 pinch)');
+  s = run(s, { type: 'NEXT_STEP' }, { type: 'NEXT_STEP' }, { type: 'READ_INGREDIENTS' });
+  assert.deepEqual(speaks(s), ['Step 3 needs Cooked rice, 2 bowls.']);
+  const pan = run(inFocus('pancakes'), { type: 'NEXT_STEP' }, { type: 'NEXT_STEP' }, { type: 'READ_INGREDIENTS' });
+  assert.equal(pan.lastFeedback.kind, 'info');
+  assert.deepEqual(speaks(pan), ['No new ingredients for this step. Say "Ingredients" to view the full list.']);
+  const ov = run(initialState(), { type: 'OPEN_RECIPE', id: 'salad' }, { type: 'READ_INGREDIENTS' });
+  assert.match(speaks(ov)[0], /^Salad needs Lettuce, 1 head; .*; and Salt, 1 pinch\.$/);
+  assert.equal(reduce(initialState(), { type: 'READ_INGREDIENTS' }).lastFeedback.kind, 'info');
+});
+
+test('timer panel: open / toggle in Focus only, closed when leaving Focus', () => {
+  let s = reduce(inFocus(), { type: 'OPEN_TIMER_PANEL' });
+  assert.equal(s.timersOpen, true);
+  assert.equal(derive(s).timersOpen, true);
+  assert.equal(reduce(s, { type: 'OPEN_TIMER_PANEL' }).lastFeedback.message, 'Timers already open');
+  assert.equal(reduce(s, { type: 'TOGGLE_TIMER_PANEL' }).timersOpen, false);
+  s = reduce(s, { type: 'EXIT_FOCUS' });
+  assert.equal(s.timersOpen, false);
+  assert.equal(reduce(s, { type: 'OPEN_TIMER_PANEL' }).lastFeedback.kind, 'info');
+});
+
+test('UNDO restores the previous step; then "Nothing to undo"', () => {
+  let s = run(inFocus(), { type: 'NEXT_STEP' }, { type: 'NEXT_STEP' }); // step 3
+  s = reduce(s, { type: 'NEXT_STEP' }); // mistaken -> step 4
+  assert.equal(s.stepIndex, 3);
+  assert.deepEqual([s.undoEntry.label, s.undoEntry.actionType], ['Next step', 'NEXT_STEP']);
+  assert.equal(derive(s).canUndo, true);
+  s = reduce(s, { type: 'UNDO', source: 'voice', now: T0 });
+  assert.equal(s.stepIndex, 2);
+  assert.equal(s.screen, SCREENS.FOCUS);
+  assert.equal(s.lastFeedback.message, 'Undone: Next step');
+  assert.equal(s.lastFeedback.kind, 'ok');
+  assert.deepEqual(speaks(s), ['Undone. Back to step 3.']);
+  assert.deepEqual(sounds(s), ['confirm']);
+  assert.equal(s.undoEntry, null);
+  const again = reduce(s, { type: 'UNDO' });
+  assert.equal(again.lastFeedback.kind, 'info');
+  assert.equal(again.lastFeedback.message, 'Nothing to undo');
+  // a swipe is labelled by what it did
+  assert.equal(reduce(s, { type: 'SWIPE', dir: 'right' }).undoEntry.label, 'Previous step');
+  // hints do not replace the entry
+  const s1 = reduce(inFocus(), { type: 'NEXT_STEP' });
+  assert.equal(reduce(s1, { type: 'START_COOKING' }).undoEntry.label, 'Next step');
+});
+
+test('UNDO an accidental EXIT_FOCUS returns to the same step with the drawer open', () => {
+  let s = run(inFocus(), { type: 'NEXT_STEP' }, { type: 'NEXT_STEP' }, { type: 'OPEN_INGREDIENTS' }, { type: 'OPEN_TIMER_PANEL' });
+  s = reduce(s, { type: 'EXIT_FOCUS' });
+  assert.equal(s.screen, SCREENS.OVERVIEW);
+  assert.equal(s.undoEntry.label, 'Exit cooking');
+  s = reduce(s, { type: 'UNDO', now: T0 });
+  assert.deepEqual([s.screen, s.stepIndex, s.ingredientsOpen, s.timersOpen], [SCREENS.FOCUS, 2, true, true]);
+  assert.deepEqual(speaks(s), ['Undone. Back to step 3.']);
+});
+
+test('UNDO a cancelled timer restores it with the time it showed (endAt = now + remaining)', () => {
+  let s = withTimer(inFocus(), 300_000, 'Fried Rice · Step 3');
+  s = reduce(s, { type: 'TIMER_CANCEL', id: 't1', now: T0 + 60_000 });
+  assert.equal(s.timers.length, 0);
+  assert.equal(s.undoEntry.label, 'Cancel timer');
+  s = reduce(s, { type: 'UNDO', now: T0 + 65_000 });
+  assert.equal(s.timers.length, 1);
+  assert.deepEqual([s.timers[0].id, s.timers[0].remainingMs, s.timers[0].endAt], ['t1', 240_000, T0 + 305_000]);
+  assert.equal(derive(s, T0 + 65_000).activeTimers[0].remainingMs, 240_000);
+  assert.equal(s.lastFeedback.message, 'Undone: Cancel timer');
+  // undoing a non-timer action never rewinds running timers
+  let n = withTimer(inFocus(), 300_000, 'x');
+  n = reduce(n, { type: 'NEXT_STEP', now: T0 + 10_000 });
+  n = reduce(n, { type: 'UNDO', now: T0 + 20_000 });
+  assert.equal(n.timers[0].endAt, T0 + 300_000);
+  // undoing TIMER_ADD removes the timer and reuses its id
+  const a = reduce(reduce(inFocus(), { type: 'TIMER_ADD', durationMs: 5_000, label: 'x', now: T0 }), { type: 'UNDO', now: T0 });
+  assert.deepEqual([a.timers.length, a.nextTimerId], [0, 1]);
+});
+
+test('UNDO font change and save (persistSaved re-emitted)', () => {
+  let s = reduce(inFocus(), { type: 'FONT_UP' });
+  assert.equal(s.fontLevel, 2);
+  s = reduce(s, { type: 'UNDO' });
+  assert.equal(s.fontLevel, 1);
+  assert.equal(s.lastFeedback.message, 'Undone: Text size');
+  let v = run(initialState(), { type: 'OPEN_RECIPE', id: 'curry' }, { type: 'SAVE' });
+  assert.equal(v.undoEntry.label, 'Save recipe');
+  v = reduce(v, { type: 'UNDO' });
+  assert.deepEqual(v.saved, []);
+  assert.deepEqual(v.effects.find((e) => e.kind === 'persistSaved'), { kind: 'persistSaved', saved: [] });
+  assert.deepEqual(speaks(v), ['Undone: Save recipe.']);
+});
+
+test('undo snapshot is one level: never nested, core fields only', () => {
+  let s = inFocus();
+  for (let i = 0; i < 5; i++) s = reduce(s, { type: 'NEXT_STEP' });
+  s = run(s, { type: 'UNRECOGNISED', transcript: 'zzz' }, { type: 'FONT_UP' });
+  const keys = Object.keys(s.undoEntry.prev).sort();
+  assert.deepEqual(keys, ['completed', 'filter', 'fontLevel', 'ingredientsOpen', 'nextTimerId', 'query', 'recipeId', 'saved',
+    'screen', 'stepIndex', 'timers', 'timersOpen', 'tts']);
+  assert.ok(!JSON.stringify(s.undoEntry).includes('undoEntry'), 'no nested undoEntry');
+  assert.ok(JSON.stringify(s.undoEntry).length < 600);
+});
+
+test('UNRECOGNISED opens a recovery bar with 2-3 executable suggestions; picking one runs it', () => {
+  let s = reduce(inFocus(), { type: 'UNRECOGNISED', transcript: 'blorp', source: 'voice' });
+  assert.equal(s.recovery.kind, 'unrecognised');
+  assert.equal(s.recovery.transcript, 'blorp');
+  assert.equal(s.recovery.reason, 'not-understood');
+  assert.equal(s.recovery.message, s.lastFeedback.message);
+  assert.deepEqual(s.recovery.options.map((o) => o.action.type), ['NEXT_STEP', 'TTS_REPEAT', 'OPEN_INGREDIENTS']);
+  const custom = reduce(inFocus(), {
+    type: 'UNRECOGNISED', transcript: 'timmer', reason: 'not-understood',
+    suggestions: [{ label: 'Check timer', action: { type: 'TIMER_CHECK' } }, { label: 'Set timer for 5 minutes', action: { type: 'TIMER_ADD', durationMs: 300000, label: '5 min timer' } }, { bad: 1 }],
+  });
+  assert.deepEqual(custom.recovery.options.map((o) => o.label), ['Check timer', 'Set timer for 5 minutes']);
+  const picked = reduce(custom, { type: 'CONFIRM_RECOVERY', index: 1, now: T0, source: 'gesture' });
+  assert.equal(picked.timers.length, 1);
+  assert.equal(picked.timers[0].endAt, T0 + 300000);
+  assert.equal(picked.recovery, null);
+  assert.equal(picked.lastFeedback.source, 'gesture');
+  assert.equal(picked.undoEntry.label, 'Add timer', 'the picked action is undoable');
+  // any successful action clears the bar; a hint keeps it
+  assert.equal(reduce(s, { type: 'NEXT_STEP' }).recovery, null);
+  assert.equal(reduce(s, { type: 'START_COOKING' }).recovery.kind, 'unrecognised');
+  assert.equal(reduce(s, { type: 'CONFIRM_RECOVERY', index: 7 }).lastFeedback.message, 'There is no option 8');
+});
+
+test('ambiguous "open egg": pick-one confirm, pick by index, cancel', () => {
+  const amb = { type: 'AMBIGUOUS_OPEN', query: 'egg', ids: ['tomato-egg', 'fried-rice', 'pancakes', 'cookies'], source: 'voice' };
+  const s = reduce(initialState(), amb);
+  assert.equal(s.screen, SCREENS.HOME);
+  assert.equal(s.recovery.kind, 'confirm');
+  assert.equal(s.recovery.reason, 'ambiguous-open');
+  assert.equal(s.recovery.message, 'Multiple dishes match "egg" — pick one or say the full name');
+  assert.deepEqual(s.recovery.options.map((o) => o.label), ['Tomato & Egg', 'Fried Rice', 'Pancakes', 'Cancel']);
+  assert.deepEqual(speaks(s), ['Did you mean Tomato & Egg, Fried Rice or Pancakes?']);
+  const picked = reduce(s, { type: 'CONFIRM_RECOVERY', index: 1 });
+  assert.deepEqual([picked.screen, picked.recipeId, picked.recovery], [SCREENS.OVERVIEW, 'fried-rice', null]);
+  assert.equal(reduce(picked, { type: 'UNDO' }).screen, SCREENS.HOME);
+  const cancelled = reduce(s, { type: 'CONFIRM_RECOVERY', index: 3 });
+  assert.deepEqual([cancelled.screen, cancelled.recovery, cancelled.lastFeedback.message], [SCREENS.HOME, null, 'Cancelled — nothing changed']);
+  assert.equal(reduce(s, { type: 'OPEN_RECIPE', id: 'curry' }).recovery, null, 'saying a full name also resolves it');
+  assert.equal(reduce(initialState(), { ...amb, ids: ['curry'] }).recipeId, 'curry', 'one match opens directly');
+  assert.equal(reduce(initialState(), { type: 'CONFIRM_RECOVERY' }).lastFeedback.message, 'Nothing to confirm');
+  assert.equal(reduce(initialState(), { type: 'DISMISS_RECOVERY' }).lastFeedback.message, 'Nothing to cancel');
+});
+
+test('cancel all timers: >= 2 active asks first; dismiss keeps, confirm cancels, undo restores', () => {
+  let s = withTimer(withTimer(inFocus(), 300_000, 'A'), 120_000, 'B');
+  s = reduce(s, { type: 'TIMER_CANCEL_ALL', now: T0 + 1_000 });
+  assert.equal(s.timers.length, 2);
+  assert.equal(s.recovery.kind, 'confirm');
+  assert.equal(s.recovery.message, 'Cancel all 2 active timers?');
+  assert.deepEqual(s.recovery.options.map((o) => o.label), ['Confirm cancel', 'Keep timers']);
+  assert.deepEqual(speaks(s), ['Cancel all 2 active timers? Say "Confirm" or "No".']);
+  const kept = reduce(s, { type: 'DISMISS_RECOVERY' });
+  assert.deepEqual([kept.timers.length, kept.recovery], [2, null]);
+  const keptByOption = reduce(s, { type: 'CONFIRM_RECOVERY', index: 1 });
+  assert.deepEqual([keptByOption.timers.length, keptByOption.recovery], [2, null]);
+  let gone = reduce(s, { type: 'CONFIRM_RECOVERY', now: T0 + 2_000 });
+  assert.deepEqual([gone.timers.length, gone.recovery, gone.lastFeedback.message], [0, null, '2 timers cancelled']);
+  assert.equal(gone.undoEntry.label, 'Cancel all timers');
+  gone = reduce(gone, { type: 'UNDO', now: T0 + 3_000 });
+  assert.deepEqual(gone.timers.map((t) => [t.id, t.endAt]), [['t1', T0 + 3_000 + 298_000], ['t2', T0 + 3_000 + 118_000]]);
+  // one active timer (or force) cancels straight away
+  assert.equal(reduce(withTimer(inFocus(), 5_000, 'x'), { type: 'TIMER_CANCEL_ALL' }).timers.length, 0);
+  assert.equal(reduce(withTimer(withTimer(inFocus(), 5_000, 'x'), 6_000, 'y'), { type: 'TIMER_CANCEL_ALL', force: true }).timers.length, 0);
+});
+
+test('purity: Round-2 actions never mutate and stay JSON-serialisable', () => {
+  const actions = [
+    { type: 'SET_FILTER', filter: 'hard' }, { type: 'AMBIGUOUS_OPEN', query: 'egg', ids: ['tomato-egg', 'fried-rice'] },
+    { type: 'CONFIRM_RECOVERY', index: 0 }, { type: 'START_COOKING' }, { type: 'TIMER_ADD', durationMs: 60_000, label: 'a', now: T0 },
+    { type: 'TIMER_ADD', durationMs: 90_000, label: 'b', now: T0 }, { type: 'TIMER_ADJUST', deltaMs: 60_000, now: T0 + 1 },
+    { type: 'TIMER_CHECK', now: T0 + 2 }, { type: 'READ_INGREDIENTS' }, { type: 'TOGGLE_TIMER_PANEL' },
+    { type: 'TIMER_CANCEL_ALL', now: T0 + 3 }, { type: 'DISMISS_RECOVERY' }, { type: 'TIMER_CANCEL_ALL', now: T0 + 4 },
+    { type: 'CONFIRM_RECOVERY', now: T0 + 5 }, { type: 'UNDO', now: T0 + 6 }, { type: 'UNRECOGNISED', transcript: 'x' },
+    { type: 'CONFIRM_RECOVERY', index: 0 }, { type: 'EXIT_FOCUS' }, { type: 'UNDO', now: T0 + 7 }, { type: 'UNDO' }, { type: 'RESET' },
+  ];
+  let s = initialState();
+  for (const a of actions) {
+    const before = structuredClone(s);
+    const next = reduce(s, a);
+    assert.deepEqual(s, before, `mutated by ${a.type}`);
+    assert.deepEqual(JSON.parse(JSON.stringify(next)), next, `${a.type} result not JSON-serialisable`);
+    s = next;
+  }
+  assert.deepEqual([s.undoEntry, s.recovery, s.timersOpen], [null, null, false]);
 });
