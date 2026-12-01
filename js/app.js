@@ -27,7 +27,7 @@ import { getRecipe } from './recipes.js';
  *  scoped under .vN / body.variant-N), so switching is instant and in place:
  *  the store, timers and TTS keep running; only the view module is swapped. */
 export const VARIANTS = {
-  1: { n: 1, name: 'Swiss Kitchen Minimal', short: 'Swiss Minimal', view: './views/variant1_view.js' },
+  1: { n: 1, name: 'Warm Classic Drawer', short: 'Classic Drawer', view: './views/variant1_view.js' },
   2: { n: 2, name: 'Culinary Editorial Flow', short: 'Editorial Flow', view: './views/variant2_view.js' },
   3: { n: 3, name: 'High-Contrast Accessibility Studio', short: 'Accessibility Studio', view: './views/variant3_view.js' },
 };

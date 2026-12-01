@@ -1,19 +1,36 @@
-// Variant 1 — "Swiss Kitchen Minimal" (wireframes A1–A3, Version 3 of the report).
+// Variant 1 — "Warm Classic Drawer" (Round 2, spec section 3 column 1).
 //
-// View contract (shared by every variant, see HANDOFF ADR 17):
-//   createView({root, dispatch, helpers}) -> {render(state, vm), destroy()}
-//   - render() is pure DOM output from (state, vm = derive(state, now) + vm.app).
-//   - Every actionable element carries gestureAttrs(type, args, {dwell}) →
-//     data-gesture/data-args/data-dwell. app.js owns the ONE delegated click
-//     handler that turns those into store actions (mouse, touch, dwell, grab),
-//     so the view never dispatches for them. `dispatch` is only used for
-//     non-target input (the typed search box).
-//   - Full re-render only when the structural key changes; timer clocks are
-//     patched in place every tick so hover/dwell is not disturbed.
+// The clearest V1 layout (4×2 grid, symmetric Overview, one big step card) in
+// the warm paper palette, plus the Round-2 mechanisms:
+//   Home     search + Mic, 5 filter pills (All / Easy / Medium / Hard / Saved),
+//            every card "15 min · ●○○ Easy" (dots + text, colour-blind safe).
+//   Overview symmetric two columns; Read-all-ingredients + Start cooking.
+//   Focus    left  Ingredients drawer (0.6 s dwell) highlighting this step + "Read ingredients";
+//            right Timers panel (modeless): new 1/3/5 min, per timer +1/−1 min, pause/resume,
+//                  check (spoken), cancel; Cancel-all (asks to confirm when ≥ 2).
+//   Bottom   one bar on every screen: voice cheat sheet when idle; for 5 s after a
+//            command "✓ <what happened>" + [Undo: <label>]; when a command was not
+//            understood / needs confirming, a dashed recovery box with what was heard,
+//            why, and 2–3 grabbable "Did you mean…?" options + Cancel.
+//
+// View contract (HANDOFF ADR 17): createView({root, dispatch, helpers}) → {render, destroy, ownsFeedback}.
+// Every actionable element carries data-gesture (helpers.gestureAttrs), so mouse,
+// touch, dwell and grab all go through app.js's ONE delegated click handler.
 
 import { createStepScroll } from './step_scroll.js';
+import {
+  difficultyBadge, undoButton, feedbackLine, countdownBar, recoveryBox,
+  timerRow, timerQuickAdd, readIngredientsButton, patchTimers, recoveryKey,
+} from './recovery_ui.js';
 
 const SCREEN_LABEL = { home: 'Home', overview: 'Recipe overview', focus: 'Cooking focus mode' };
+const PILLS = [
+  { filter: 'all', label: 'All' },
+  { filter: 'easy', label: 'Easy', dots: 1 },
+  { filter: 'medium', label: 'Medium', dots: 2 },
+  { filter: 'hard', label: 'Hard', dots: 3 },
+  { filter: 'saved', label: 'Saved' },
+];
 
 export function createView({ root, dispatch, helpers }) {
   const { esc, icon, gestureAttrs: g, formatClock, COMMANDS_BY_SCREEN, RECIPES, t: tr, sayCmd, trLabel } = helpers;
@@ -22,7 +39,7 @@ export function createView({ root, dispatch, helpers }) {
 
   root.classList.add('v1');
 
-  // ---------------------------------------------------------------- pieces
+  // ---------------------------------------------------------------- bottom bar (cheat sheet / confirm + Undo / recovery)
 
   function cheatSheet(screen, gestureHint) {
     const cmds = COMMANDS_BY_SCREEN[screen] ?? [];
@@ -33,19 +50,22 @@ export function createView({ root, dispatch, helpers }) {
     </div>`;
   }
 
-  function timerPill(t) {
-    const state = t.done ? 'done' : t.paused ? 'paused' : 'running';
-    const action = t.done ? 'TIMER_CANCEL' : t.paused ? 'TIMER_RESUME' : 'TIMER_PAUSE';
-    const verb = tr(t.done ? 'Dismiss' : t.paused ? 'Resume' : 'Pause');
-    const ico = t.done ? 'bell' : t.paused ? 'pause' : 'timer';
-    const text = t.done ? tr('Done!') : formatClock(t.remainingMs);
-    const label = trLabel(t.label);
-    return `<button class="btn v1-timer is-${state}"${g(action, { id: t.id }, { key: `timer:${t.id}` })}
-        title="${esc(label)} — ${verb}" aria-label="${esc(label)}: ${esc(text)}. ${verb}">
-      ${icon(ico)}<span class="v1-timer-name">${esc(shortLabel(t.label))}</span>
-      <span class="v1-timer-clock" data-timer-clock="${esc(t.id)}">${esc(text)}</span>
-    </button>`;
+  function bottomBar(vm, screen, gestureHint) {
+    let inner;
+    let mode = 'say';
+    if (vm.recovery) {
+      mode = 'recovery';
+      inner = recoveryBox(vm, { cls: 'v1-recovery' });
+    } else if (vm.feedback) {
+      mode = 'confirm';
+      inner = `<div class="v1-confirm">${feedbackLine(vm, { cls: 'v1-fb' })}${undoButton(vm, { cls: 'v1-undo' })}${countdownBar(vm)}</div>`;
+    } else {
+      inner = cheatSheet(screen, gestureHint);
+    }
+    return `<div class="v1-bottom is-${mode}" data-bar="${mode}">${inner}</div>`;
   }
+
+  // ---------------------------------------------------------------- timers (compact, Home / Overview)
 
   function shortLabel(label) {
     const m = /Step (\d+)/.exec(label);
@@ -53,16 +73,24 @@ export function createView({ root, dispatch, helpers }) {
     return trLabel(label).replace(/ timer$/i, '').replace(/計時$/, '');
   }
 
-  function timersTray(vm, { max = 2, emptyHint = false } = {}) {
+  function timerPill(t) {
+    const state = t.done ? 'done' : t.paused ? 'paused' : 'running';
+    const action = t.done ? 'TIMER_CANCEL' : t.paused ? 'TIMER_RESUME' : 'TIMER_PAUSE';
+    const verb = tr(t.done ? 'Dismiss' : t.paused ? 'Resume' : 'Pause');
+    const text = t.done ? tr('Done!') : formatClock(t.remainingMs);
+    const label = trLabel(t.label);
+    return `<button class="btn v1-timer is-${state}"${g(action, { id: t.id }, { key: `timer:${t.id}` })}
+        title="${esc(label)} — ${esc(verb)}" aria-label="${esc(label)}: ${esc(text)}. ${esc(verb)}">
+      ${icon(t.done ? 'bell' : t.paused ? 'pause' : 'timer')}<span class="v1-timer-name">${esc(shortLabel(t.label))}</span>
+      <span class="v1-timer-clock" data-timer-clock="${esc(t.id)}">${esc(text)}</span>
+    </button>`;
+  }
+
+  function timersTray(vm, max = 2) {
     const ts = vm.activeTimers;
-    if (!ts.length) {
-      return emptyHint
-        ? `<div class="v1-timers"><span class="v1-timer-empty">${icon('timer')}${tr('Say {cmd}', { cmd: sayCmd('Set timer for 5 minutes', { quote: true }) })}</span></div>`
-        : '';
-    }
-    const shown = ts.slice(0, max).map(timerPill).join('');
+    if (!ts.length) return '';
     const more = ts.length > max ? `<span class="v1-timer-more">+${ts.length - max}</span>` : '';
-    return `<div class="v1-timers${ts.length > 1 ? ' is-multi' : ''}">${shown}${more}</div>`;
+    return `<div class="v1-timers${ts.length > 1 ? ' is-multi' : ''}">${ts.slice(0, max).map(timerPill).join('')}${more}</div>`;
   }
 
   function micButton(vm) {
@@ -73,54 +101,58 @@ export function createView({ root, dispatch, helpers }) {
       aria-label="${esc(tr('Microphone: {s}', { s: label }))}">${icon('mic')}<span>${esc(label)}</span></button>`;
   }
 
-  // ---------------------------------------------------------------- Home (A1)
+  // ---------------------------------------------------------------- Home
+
+  function pill(p, state) {
+    const on = state.filter === p.filter;
+    let dots = '';
+    if (p.dots) {
+      for (let i = 0; i < 3; i++) dots += `<i class="${i < p.dots ? 'is-on' : ''}"></i>`;
+      dots = `<span class="rx-dots" aria-hidden="true">${dots}</span>`;
+    }
+    const text = p.filter === 'saved' ? tr('Saved ({n})', { n: state.saved.length }) : tr(p.label);
+    return `<button class="btn v1-pill v1-pill--${p.filter}${on ? ' is-active' : ''}"${g('SET_FILTER', { filter: p.filter })}
+      aria-pressed="${on}">${p.filter === 'saved' ? icon('star') : ''}${dots}<span>${esc(text)}</span></button>`;
+  }
 
   function home(state, vm) {
-    const nSaved = state.saved.length;
-    const filterSaved = state.filter === 'saved';
-    const filtered = state.filter !== 'all' || state.query;
-    const filterText = [
-      state.query ? tr('matching “{q}”', { q: esc(state.query) }) : '',
-      state.filter === 'quick' ? tr('quick (15 min or less)') : '',
-      filterSaved ? tr('saved') : '',
-    ].filter(Boolean).join(' · ');
     const cards = vm.visibleRecipes.map((r) => {
       const saved = state.saved.includes(r.id);
-      return `<button class="v1-card"${g('OPEN_RECIPE', { id: r.id })} aria-label="${esc(r.name)}, ${esc(tr('{m} min', { m: r.minutes }))}${saved ? `, ${esc(tr('Saved'))}` : ''}">
+      return `<button class="v1-card"${g('OPEN_RECIPE', { id: r.id })} aria-label="${esc(r.name)}, ${esc(tr('{m} min', { m: r.minutes }))}, ${esc(r.difficulty)}${saved ? `, ${esc(tr('Saved'))}` : ''}">
         <span class="v1-card-img">${r.svg}${saved ? `<span class="v1-saved-tag">${icon('star')}${esc(tr('Saved'))}</span>` : ''}</span>
         <span class="v1-card-name">${esc(r.name)}</span>
-        <span class="v1-card-meta">${esc(tr('{m} min', { m: r.minutes }))}</span>
+        <span class="v1-card-meta"><span>${esc(tr('{m} min', { m: r.minutes }))}</span><i aria-hidden="true">·</i>${difficultyBadge(r)}</span>
       </button>`;
     }).join('');
+    const what = [
+      state.query ? tr('matching “{q}”', { q: esc(state.query) }) : '',
+      state.filter === 'quick' ? tr('quick (15 min or less)') : '',
+    ].filter(Boolean).join(' · ');
     const empty = vm.visibleRecipes.length ? '' : `<div class="v1-empty">
-        <p>${tr('No recipes {what}.', { what: filterText })}</p>
+        <p>${state.filter === 'saved' && !state.query ? esc(tr('No recipes saved yet.')) : tr('No recipes {what}.', { what: what || esc(tr('in this filter')) })}</p>
         <p>${esc(tr('Say “Show all” or try “Search curry”.'))}</p></div>`;
     return `<section class="v1-home" aria-label="${esc(tr(SCREEN_LABEL.home))}">
       <header class="v1-home-head">
         <h1>${esc(tr('Recipes'))}</h1>
-        ${timersTray(vm)}
-      </header>
-      <div class="v1-search-row">
         <form class="v1-search" role="search" data-search-form>
           ${icon('search')}
           <input type="search" name="q" value="${esc(state.query)}" autocomplete="off"
             placeholder="${esc(tr('Search a dish …   or say “Search curry”'))}" aria-label="${esc(tr('Search recipes'))}">
         </form>
         ${micButton(vm)}
-        <button class="btn v1-saved${filterSaved ? ' is-active' : ''}"${g('SET_FILTER', { filter: filterSaved ? 'all' : 'saved' })}
-          aria-pressed="${filterSaved}">${icon('star')}${esc(tr('Saved ({n})', { n: nSaved }))}</button>
+      </header>
+      <div class="v1-filter-row">
+        <div class="v1-pills" role="group" aria-label="${esc(tr('Filter recipes'))}">${PILLS.map((p) => pill(p, state)).join('')}</div>
+        <span class="v1-count">${tr('{a} of {b}', { a: vm.visibleRecipes.length, b: RECIPES.length })}${what ? ` · ${what}` : ''}</span>
+        ${state.query ? `<button class="btn v1-chip-btn"${g('SEARCH', { query: '' })}>${icon('close')}${esc(tr('Clear search'))}</button>` : ''}
+        ${timersTray(vm, 1)}
       </div>
-      ${filtered ? `<div class="v1-filter-line">
-          <span>${tr('Showing {a} of {b} · {what}', { a: vm.visibleRecipes.length, b: RECIPES.length, what: filterText })}</span>
-          ${state.query ? `<button class="btn v1-chip-btn"${g('SEARCH', { query: '' })}>${icon('close')}${esc(tr('Clear search'))}</button>` : ''}
-          ${state.filter !== 'all' ? `<button class="btn v1-chip-btn"${g('SET_FILTER', { filter: 'all' })}>${esc(tr('Show all'))}</button>` : ''}
-        </div>` : ''}
       <div class="v1-grid">${cards}${empty}</div>
-      ${cheatSheet('home', 'Point at a card, hold or grab')}
+      ${bottomBar(vm, 'home', 'Point at a card, hold or grab')}
     </section>`;
   }
 
-  // ---------------------------------------------------------------- Overview (A2)
+  // ---------------------------------------------------------------- Overview
 
   function overview(state, vm) {
     const r = vm.recipe;
@@ -129,36 +161,50 @@ export function createView({ root, dispatch, helpers }) {
     const steps = r.steps.map((s, i) => `<li><span class="v1-step-n">${i + 1}</span><span>${esc(s.text)}</span></li>`).join('');
     return `<section class="v1-overview" aria-label="${esc(tr(SCREEN_LABEL.overview))}">
       <header class="v1-bar">
-        <button class="btn v1-back"${g('BACK')}>${icon('left')}${esc(tr('Back'))}</button>
+        <div class="v1-bar-left"><button class="btn v1-back"${g('BACK')}>${icon('left')}${esc(tr('Back'))}</button></div>
         <h1 class="v1-title">${esc(r.name)}</h1>
         <div class="v1-bar-right">
-          ${timersTray(vm, { max: 1 })}
+          ${timersTray(vm, 1)}
           <button class="btn v1-save${vm.isSaved ? ' is-active' : ''}"${g('TOGGLE_SAVE')} aria-pressed="${vm.isSaved}">
             ${icon(vm.isSaved ? 'check' : 'star')}${esc(tr(vm.isSaved ? 'Saved' : 'Save'))}</button>
         </div>
       </header>
       <div class="v1-ov-body">
-        <div class="v1-ov-left">
+        <div class="v1-ov-col">
           <div class="v1-ov-img">${r.svg}</div>
-          <p class="v1-meta">${esc(tr('{m} min', { m: r.minutes }))} <i>|</i> ${esc(tr('{s} servings', { s: r.servings }))} <i>|</i> ${esc(r.difficulty)}</p>
+          <p class="v1-meta"><span>${icon('timer')}${esc(tr('{m} min', { m: r.minutes }))}</span><i>|</i><span>${esc(tr('{s} servings', { s: r.servings }))}</span><i>|</i>${difficultyBadge(r)}</p>
           <div class="v1-box v1-ingredients">
-            <h2>${esc(tr('Ingredients'))}</h2>
+            <h2>${esc(tr('Ingredients'))} <span>${esc(tr('{n} ingredients', { n: r.ingredients.length }))}</span></h2>
             <ul>${ingredients}</ul>
           </div>
         </div>
-        <div class="v1-ov-right">
+        <div class="v1-ov-col">
           <div class="v1-box v1-steps">
             <h2>${esc(tr('Steps'))} <span>${esc(tr('({n} steps)', { n: r.steps.length }))}</span></h2>
             <ol>${steps}</ol>
           </div>
-          <button class="btn btn--primary v1-start"${g('START_COOKING')}>${esc(tr('Start cooking'))}${icon('right')}</button>
+          <div class="v1-ov-actions">
+            ${readIngredientsButton({ cls: 'v1-read-all', all: true })}
+            <button class="btn btn--primary v1-start"${g('START_COOKING')}>${esc(tr('Start cooking'))}${icon('right')}</button>
+          </div>
         </div>
       </div>
-      ${cheatSheet('overview', 'Swipe right = back')}
+      ${bottomBar(vm, 'overview', 'Swipe right = back')}
     </section>`;
   }
 
-  // ---------------------------------------------------------------- Focus (A3)
+  // ---------------------------------------------------------------- Focus
+
+  function timerZone(vm) {
+    const ts = vm.activeTimers;
+    const open = vm.timersOpen;
+    const first = ts[0];
+    const anyDone = ts.some((t) => t.done);
+    const clock = first ? `<span class="v1-tz-clock" data-timer-clock="${esc(first.id)}">${esc(first.done ? tr('Done!') : formatClock(first.remainingMs))}</span>` : '';
+    const count = ts.length > 1 ? `<span class="v1-tz-count">×${ts.length}</span>` : '';
+    return `<button class="btn v1-timer-zone${open ? ' is-active' : ''}${anyDone ? ' is-done' : ''}"${g('TOGGLE_TIMER_PANEL')}
+      aria-expanded="${open}" aria-label="${esc(tr('Timers'))}">${icon(open ? 'close' : anyDone ? 'bell' : 'timer')}<span>${esc(tr('Timers'))}</span>${clock}${count}</button>`;
+  }
 
   function focusTopBar(state, vm) {
     const open = state.ingredientsOpen;
@@ -170,7 +216,7 @@ export function createView({ root, dispatch, helpers }) {
           aria-expanded="${open}">${icon(open ? 'close' : 'list')}${esc(tr('Ingredients'))}</button>`}
       </div>
       <div class="v1-progress" aria-live="polite">${esc(progress)}</div>
-      <div class="v1-bar-right">${timersTray(vm, { max: 2, emptyHint: !vm.completed })}</div>
+      <div class="v1-bar-right">${timerZone(vm)}</div>
     </header>`;
   }
 
@@ -184,15 +230,31 @@ export function createView({ root, dispatch, helpers }) {
   }
 
   function drawer(state, vm) {
-    if (!state.ingredientsOpen) return '';
+    if (!state.ingredientsOpen || vm.completed) return '';
     const here = new Set(vm.stepIngredients.map((i) => i.name));
     const items = vm.recipe.ingredients.map((i) =>
       `<li class="${here.has(i.name) ? 'is-now' : ''}"><span class="v1-ing-name">${esc(i.name)}</span><span class="v1-leader"></span><span class="v1-ing-qty">${esc(i.qty)}</span></li>`).join('');
     return `<aside class="drawer v1-drawer" aria-label="${esc(tr('Ingredients'))}">
-      <div class="v1-drawer-head"><h2>${esc(tr('Ingredients'))}</h2>
-        <button class="btn v1-drawer-close"${g('CLOSE_INGREDIENTS')} aria-label="${esc(tr('Close ingredients'))}">${icon('close')}${esc(tr('Close'))}</button></div>
-      <ul>${items}</ul>
-      <p class="v1-drawer-note">${here.size ? esc(tr('Highlighted = needed for this step')) : ''}</p>
+      <div class="v1-panel-head"><h2>${icon('list')}${esc(tr('Ingredients'))}</h2>
+        <button class="btn v1-panel-close"${g('CLOSE_INGREDIENTS')} aria-label="${esc(tr('Close ingredients'))}">${icon('close')}<span>${esc(tr('Close'))}</span></button></div>
+      <ul class="v1-scroll">${items}</ul>
+      <p class="v1-drawer-note">${here.size ? `<i class="v1-now-key"></i>${esc(tr('Highlighted = needed for this step'))}` : esc(tr('No new ingredients for this step'))}</p>
+      ${readIngredientsButton({ cls: 'v1-read-step' })}
+    </aside>`;
+  }
+
+  function timerPanel(vm) {
+    if (!vm.timersOpen || vm.completed) return '';
+    const ts = vm.activeTimers;
+    const live = ts.filter((t) => !t.done).length;
+    const list = ts.length ? ts.map((tm) => timerRow(tm)).join('')
+      : `<p class="v1-tp-empty">${icon('timer')}${esc(tr('No active timers'))}</p>`;
+    // Compact head = title + "new 1 / 3 / 5 min" (the top-bar Timers button, now "×", closes the panel),
+    // so two timers with all their controls fit without scrolling — a hand cursor cannot scroll.
+    return `<aside class="drawer v1-tpanel" aria-label="${esc(tr('Timers'))}">
+      ${timerQuickAdd({ cls: 'v1-quick', label: `<b class="v1-tp-title">${esc(tr('New timer'))}</b>` })}
+      <div class="v1-tlist v1-scroll">${list}</div>
+      ${live >= 2 ? `<button class="btn v1-cancel-all"${g('TIMER_CANCEL_ALL')}>${icon('close')}${esc(tr('Cancel all timers'))}</button>` : ''}
     </aside>`;
   }
 
@@ -218,9 +280,11 @@ export function createView({ root, dispatch, helpers }) {
             ${icon('timer')}${esc(tr('Start {d} timer', { d: helpers.formatDuration(step.timerSec * 1000) }))}</button>`;
     }
     const pct = Math.round(vm.fontScale * 100);
+    const stageCls = `${state.ingredientsOpen ? ' has-drawer' : ''}${vm.timersOpen ? ' has-timers' : ''}`;
     return `<section class="v1-focus" aria-label="${esc(tr(SCREEN_LABEL.focus))}">
       ${focusTopBar(state, vm)}
-      <div class="v1-stage${state.ingredientsOpen ? ' has-drawer' : ''}">
+      <div class="v1-stage${stageCls}">
+        ${drawer(state, vm)}
         <article class="v1-step-card" style="--font-scale:${vm.fontScale}">
           <div class="v1-step-label">${esc(tr('STEP {n}', { n: vm.stepNumber }))}</div>
           <div class="v1-step-body step-scroll" tabindex="0"><p class="v1-step-text">${esc(step.text)}</p></div>
@@ -230,10 +294,10 @@ export function createView({ root, dispatch, helpers }) {
             ${timerChip}
           </footer>
         </article>
-        ${drawer(state, vm)}
+        ${timerPanel(vm)}
       </div>
       ${dots(vm)}
-      <nav class="v1-controls" aria-label="Step controls">
+      <nav class="v1-controls" aria-label="${esc(tr('Step controls'))}">
         <button class="btn v1-prev"${g('PREV_STEP')}${vm.canPrev ? '' : ' aria-disabled="true"'}>${icon('left')}${esc(tr('Prev'))}</button>
         ${ttsButton(vm)}
         <div class="v1-font-group" role="group" aria-label="${esc(tr('Text size'))}">
@@ -243,7 +307,7 @@ export function createView({ root, dispatch, helpers }) {
         </div>
         <button class="btn btn--primary v1-next"${g('NEXT_STEP')}>${vm.isLastStep ? `${esc(tr('Finish'))}${icon('check')}` : `${esc(tr('Next'))}${icon('right')}`}</button>
       </nav>
-      ${cheatSheet('focus', 'Swipe left = next · right = back')}
+      ${bottomBar(vm, 'focus', 'Swipe left = next · right = back')}
     </section>`;
   }
 
@@ -263,7 +327,7 @@ export function createView({ root, dispatch, helpers }) {
         </article>
       </div>
       ${dots(vm)}
-      ${cheatSheet('focus', 'Say “Exit” for the overview')}
+      ${bottomBar(vm, 'focus', 'Say “Exit” for the overview')}
     </section>`;
   }
 
@@ -271,10 +335,10 @@ export function createView({ root, dispatch, helpers }) {
 
   function structuralKey(state, vm) {
     return JSON.stringify([
-      state.screen, state.recipeId, state.stepIndex, state.completed, state.ingredientsOpen, state.fontLevel,
+      state.screen, state.recipeId, state.stepIndex, state.completed, state.ingredientsOpen, vm.timersOpen, state.fontLevel,
       state.saved, state.query, state.filter, state.tts.status,
       vm.activeTimers.map((t) => [t.id, t.done, t.paused, t.label]),
-      vm.app?.mic,
+      vm.app?.mic, recoveryKey(vm),
     ]);
   }
 
@@ -304,11 +368,7 @@ export function createView({ root, dispatch, helpers }) {
       }
       if (vm.screen === 'focus') stepScroll.update();
     } else {
-      for (const t of vm.activeTimers) {
-        const el = root.querySelector(`[data-timer-clock="${t.id}"]`);
-        const text = t.done ? tr('Done!') : formatClock(t.remainingMs);
-        if (el && el.textContent !== text) el.textContent = text;
-      }
+      patchTimers(root, vm);
     }
   }
 
@@ -319,5 +379,7 @@ export function createView({ root, dispatch, helpers }) {
     root.innerHTML = '';
   }
 
-  return { render, destroy };
+  // ownsFeedback: this view shows feedback, Undo and recovery in its bottom bar,
+  // so app.js keeps the shell badge (#toast) hidden (edge glow still flashes).
+  return { render, destroy, ownsFeedback: true };
 }

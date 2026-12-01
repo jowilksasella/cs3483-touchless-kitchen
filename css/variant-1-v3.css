@@ -1,14 +1,44 @@
-/* Variant 1 — "Swiss Kitchen Minimal" (report Version 3, wireframes A1–A3).
-   White / light grey, one warm-orange accent, 2px grey outlines, Segoe UI.
-   Everything is scoped under .v1 so other variants can load beside base.css. */
+/* Variant 1 — "Warm Classic Drawer" (Round 2, spec section 3 column 1).
+   V1's clear grid / symmetric overview / one big step card, in the warm paper
+   palette shared by all Round-2 demos:
+     paper #FAF6F0 · card #FFFDF9 · warm block #F1E9DD · border #CDBDAA
+     ink #1F1A17 · secondary #6E6158 · terracotta #C84B1D · sage #2F6F5E
+   Tokens are set on body.variant-1 so the shell (cursor ring, switcher, edge
+   glow) turns warm too; layout rules are scoped under .v1. */
+
+body.variant-1 {
+  --ink: #1F1A17;
+  --sub: #6E6158;
+  --fill: #F1E9DD;
+  --line: #CDBDAA;
+  --dark: #1F1A17;
+  --accent: #C84B1D;
+  --accent-light: #F8E5D9;
+  --white: #FFFDF9;
+  --paper: #FAF6F0;
+  --sage: #2F6F5E;
+  --sage-light: #DCEBE5;
+  --img: #EFE6D8;
+  background: #E9E1D6;
+}
+body.variant-1 .tablet { background: #2A2420; }
+body.variant-1 .screen { background: var(--paper); }
+body.variant-1 .status-bar { background: var(--fill); }
+body.variant-1 .chip + .chip::before { background: var(--line); }
+body.variant-1 .edge--ok { box-shadow: inset 0 0 0 4px var(--accent), inset 0 0 30px rgba(200, 75, 29, .30); }
+body.variant-1 .edge--info { box-shadow: inset 0 0 0 4px var(--sage); }
+body.variant-1 .edge--info::after { border-color: var(--sage); }
+body.variant-1 .cursor-ring-bg { fill: rgba(255, 253, 249, .6); }
 
 .v1 {
   --v1-fs: clamp(15px, 1.95vh, 20px);
-  --v1-h1: clamp(26px, 3.6vh, 38px);
+  --v1-h1: clamp(24px, 3.4vh, 36px);
   --v1-step: clamp(28px, 4.2vh, 50px);
-  --v1-gap: clamp(14px, 2.1vh, 24px);
-  --v1-pad-x: clamp(22px, 2.6vw, 44px);
+  --v1-gap: clamp(10px, 1.6vh, 20px);
+  --v1-pad-x: clamp(20px, 2.4vw, 40px);
+  --art-bg: #EFE6D8;
   font-size: var(--v1-fs);
+  color: var(--ink);
 }
 .v1 > section {
   flex: 1;
@@ -19,21 +49,47 @@
   padding: calc(var(--v1-gap) + 4px) var(--v1-pad-x) 10px;
 }
 .v1 h1, .v1 h2, .v1 p { margin: 0; }
-.v1 .btn { font-size: var(--v1-fs); }
+.v1 .btn { font-size: var(--v1-fs); background: var(--white); }
+.v1 .btn.is-active { background: var(--accent-light); }
+.v1 .btn--primary { background: var(--accent); border-color: var(--accent); color: #FFFDF9; }
+.v1 .btn--primary:hover, .v1 .btn--primary.is-gesture-hover { background: #A93C14; border-color: var(--ink); }
+.v1 .btn:hover, .v1 .btn.is-gesture-hover { border-color: var(--accent); }
+.v1 .is-gesture-hover { box-shadow: 0 0 0 4px rgba(200, 75, 29, .22); }
+.v1 .drawer { position: relative; z-index: 2; background: var(--white); border: 2px solid var(--line); box-shadow: 0 6px 18px rgba(31, 26, 23, .10); }
+.v1-scroll { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 
-/* ------------------------------------------------------------ voice cheat sheet */
+/* ------------------------------------------------------------ bottom bar: cheat sheet / confirm + Undo / recovery */
+.v1-bottom { flex: none; min-height: 68px; display: flex; flex-direction: column; justify-content: center; }
 .v1-say {
-  flex: none;
   display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px;
-  font-size: 14px; color: var(--sub);
-  max-height: 58px; overflow: hidden;
+  font-size: 14px; color: var(--sub); line-height: 1.3;
 }
 .v1-say .ico { width: 16px; height: 16px; vertical-align: -3px; margin-right: 4px; }
-.v1-say-label { font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: .05em; font-size: 12px; }
+.v1-say-label { font-weight: 700; color: var(--accent); letter-spacing: .05em; font-size: 13px; }
 .v1-say-cmd { padding: 3px 10px; border-radius: 12px; background: var(--fill); color: var(--ink); }
 .v1-say-gesture { margin-left: auto; color: var(--sub); }
 
-/* ------------------------------------------------------------ timers (all screens) */
+.v1-confirm {
+  position: relative;
+  display: flex; align-items: center; gap: 16px;
+  min-height: 68px; padding: 4px 5px 9px 16px;
+  background: var(--white); border: 2px solid var(--line); border-radius: 18px;
+  text-align: left;
+}
+.v1-fb { flex: 1; font-size: calc(var(--v1-fs) * 1.02); color: var(--ink); line-height: 1.3; }
+.v1 .rx-fb--ok .ico { color: var(--sage); }
+.v1 .rx-fb--timer { font-weight: 700; color: var(--accent); }
+.v1-undo { flex: none; min-height: 56px; padding: 0 22px; border: 2px solid var(--ink); font-weight: 700; }
+.v1-undo:not([aria-disabled="true"]) { background: var(--ink) !important; color: #FFFDF9; }
+.v1-undo:not([aria-disabled="true"]):hover, .v1-undo.is-gesture-hover:not([aria-disabled="true"]) { background: #3A302A !important; border-color: var(--accent); }
+.v1-confirm .rx-countdown { position: absolute; left: 16px; right: 16px; bottom: 3px; }
+
+/* dashed warm recovery box */
+.v1-recovery { background: #FBEFE6; border-color: var(--accent); text-align: left; padding: 8px 12px 8px 14px; }
+.v1-recovery .rx-heard { font-size: calc(var(--v1-fs) * 1.02); }
+.v1-recovery .rx-opt { background: var(--white); }
+
+/* ------------------------------------------------------------ timers (compact pills: Home / Overview) */
 .v1-timers { display: flex; align-items: center; gap: 8px; }
 .v1-timers.is-multi .v1-timer-name { display: none; }
 .v1-timer { padding: 0 16px; gap: 6px; font-variant-numeric: tabular-nums; }
@@ -41,24 +97,19 @@
 .v1-timer-clock { font-weight: 700; min-width: 3.2em; text-align: left; }
 .v1-timer.is-paused { border-style: dashed; }
 .v1-timer.is-paused .v1-timer-clock { color: var(--sub); }
-.v1-timer.is-done {
-  background: var(--accent); border-color: var(--accent); color: var(--white);
-  animation: v1-timer-pulse 1s ease-in-out infinite;
-}
-.v1-timer.is-done .v1-timer-name { color: var(--white); }
-@keyframes v1-timer-pulse { 50% { box-shadow: 0 0 0 8px rgba(217, 72, 15, .28); transform: scale(1.04); } }
+.v1-timer.is-done, .v1-timer-zone.is-done { background: var(--accent) !important; border-color: var(--accent); color: #FFFDF9; animation: v1-timer-pulse 1s ease-in-out infinite; }
+.v1-timer.is-done .v1-timer-name { color: #FFFDF9; }
+@keyframes v1-timer-pulse { 50% { box-shadow: 0 0 0 8px rgba(200, 75, 29, .28); } }
 .v1-timer-more { color: var(--sub); font-weight: 700; }
-.v1-timer-empty { display: inline-flex; align-items: center; gap: 6px; color: var(--sub); font-size: 14px; }
-.v1-timer-empty .ico { width: 18px; height: 18px; }
 
-/* ------------------------------------------------------------ Home (A1) */
-.v1-home-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
-.v1-home h1 { font-size: var(--v1-h1); font-weight: 700; }
-.v1-search-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--v1-gap); }
+/* ------------------------------------------------------------ Home */
+.v1-home-head { display: flex; align-items: center; gap: var(--v1-gap); }
+.v1-home h1 { font-size: var(--v1-h1); font-weight: 800; flex: none; margin-right: 6px; }
 .v1-search {
+  flex: 1; min-width: 0;
   display: flex; align-items: center; gap: 10px;
-  min-height: 64px; padding: 0 24px;
-  border: 2px solid var(--line); border-radius: 32px;
+  min-height: 60px; padding: 0 22px;
+  border: 2px solid var(--line); border-radius: 30px; background: var(--white);
 }
 .v1-search:focus-within { border-color: var(--accent); }
 .v1-search .ico { color: var(--sub); flex: none; }
@@ -67,11 +118,19 @@
   font: inherit; font-size: calc(var(--v1-fs) * 1.05); color: var(--ink);
 }
 .v1-search input::placeholder { color: var(--sub); }
-.v1-mic, .v1-saved { min-height: 64px; border-radius: 32px; padding: 0 26px; }
+.v1-mic { min-height: 60px; border-radius: 30px; padding: 0 24px; flex: none; }
 .v1-mic.is-listening { border-color: var(--accent); }
 .v1-mic.is-listening .ico { color: var(--accent); animation: pulse-dot 1.4s ease-in-out infinite; }
-.v1-filter-line { display: flex; align-items: center; gap: 12px; color: var(--sub); flex-wrap: wrap; }
-.v1-chip-btn { min-height: 56px; padding: 0 18px; font-size: 15px; }
+
+.v1-filter-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.v1-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+.v1-pill { min-height: 56px; padding: 0 20px; gap: 8px; border-radius: 28px; font-weight: 600; }
+.v1-pill .ico { width: 18px; height: 18px; }
+.v1 .v1-pill.is-active { background: var(--ink); border-color: var(--ink); color: #FFFDF9; }
+.v1 .v1-pill.is-active:hover, .v1 .v1-pill.is-active.is-gesture-hover { border-color: var(--accent); }
+.v1-pill .rx-dots i { width: 9px; height: 9px; }
+.v1-count { margin-left: auto; color: var(--sub); font-size: .92em; }
+.v1-chip-btn { min-height: 56px; padding: 0 16px; font-size: 15px; }
 
 .v1-grid {
   flex: 1; min-height: 0;
@@ -82,18 +141,18 @@
 }
 .v1-card {
   min-height: 0;
-  display: grid; grid-template-rows: minmax(0, 1fr) auto auto; gap: 2px;
+  display: grid; grid-template-rows: minmax(0, 1fr) auto auto; gap: 3px;
   padding: 8px 8px 10px;
-  border: 2px solid var(--line); border-radius: 12px;
-  background: var(--white);
-  text-align: left; cursor: pointer;
+  border: 2px solid var(--line); border-radius: 14px;
+  background: var(--white); color: var(--ink);
+  font: inherit; text-align: left; cursor: pointer;
   transition: border-color .15s, box-shadow .15s;
 }
 .v1-card:hover, .v1-card.is-gesture-hover { border-color: var(--accent); }
 .v1-card-img {
   position: relative; display: block; min-height: 0;
-  background: var(--fill); border-radius: 6px; overflow: hidden;
-  margin-bottom: 6px;
+  background: var(--art-bg); border-radius: 9px; overflow: hidden;
+  margin-bottom: 4px;
 }
 .v1-card-img svg { display: block; width: 100%; height: 100%; }
 .v1-saved-tag {
@@ -105,65 +164,71 @@
 }
 .v1-saved-tag .ico { width: 13px; height: 13px; fill: currentColor; }
 .v1-card-name { font-weight: 700; font-size: calc(var(--v1-fs) * 1.05); padding: 0 6px; }
-.v1-card-meta { color: var(--sub); font-size: .9em; padding: 0 6px; }
-.v1-empty { grid-column: 1 / -1; align-self: center; text-align: center; color: var(--sub); line-height: 1.6; }
+.v1-card-meta { display: flex; align-items: center; gap: 6px; color: var(--sub); font-size: .88em; padding: 0 6px; white-space: nowrap; }
+.v1-card-meta > i { font-style: normal; color: var(--line); }
+.v1-card-meta .rx-diff { font-size: 13px; }
+.v1-empty { grid-column: 1 / -1; grid-row: 1 / -1; align-self: center; text-align: center; color: var(--sub); line-height: 1.6; }
 
 /* ------------------------------------------------------------ shared top bar */
 .v1-bar { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 16px; }
-.v1-bar-left { display: flex; gap: 12px; justify-self: start; }
-.v1-bar-right { display: flex; gap: 12px; align-items: center; justify-self: end; }
-.v1-title { font-size: var(--v1-h1); font-weight: 700; text-align: center; }
-.v1-bar > .btn:first-child { justify-self: start; }
+.v1-bar-left { display: flex; gap: 10px; justify-self: start; }
+.v1-bar-right { display: flex; gap: 10px; align-items: center; justify-self: end; }
+.v1-title { font-size: var(--v1-h1); font-weight: 800; text-align: center; }
 .v1-back { padding-left: 14px; }
 
-/* ------------------------------------------------------------ Overview (A2) */
+/* ------------------------------------------------------------ Overview: symmetric two columns */
 .v1-ov-body {
   flex: 1; min-height: 0;
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
-  gap: calc(var(--v1-gap) * 1.6);
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: calc(var(--v1-gap) * 1.5);
 }
-.v1-ov-left, .v1-ov-right { min-height: 0; display: flex; flex-direction: column; gap: 12px; }
-.v1-ov-img { flex: 1 1 0; min-height: 90px; background: var(--fill); border: 2px solid var(--line); border-radius: 8px; overflow: hidden; }
+.v1-ov-col { min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+.v1-ov-img { flex: 1 1 0; min-height: 80px; background: var(--art-bg); border: 2px solid var(--line); border-radius: 12px; overflow: hidden; }
 .v1-ov-img svg { display: block; width: 100%; height: 100%; }
-.v1-meta { color: var(--sub); }
-.v1-meta i { font-style: normal; margin: 0 8px; color: var(--line); }
-.v1-box { border: 2px solid var(--line); border-radius: 10px; padding: 14px 22px; min-height: 0; }
-.v1-box h2 { font-size: calc(var(--v1-fs) * 1.05); margin-bottom: 8px; }
-.v1-box h2 span { font-weight: 400; color: var(--sub); font-size: .85em; }
+.v1-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; color: var(--sub); }
+.v1-meta .ico { width: 18px; height: 18px; vertical-align: -3px; margin-right: 4px; }
+.v1-meta > i { font-style: normal; color: var(--line); }
+.v1-box { background: var(--white); border: 2px solid var(--line); border-radius: 14px; padding: 12px 20px; min-height: 0; text-align: left; }
+.v1-box h2 { font-size: calc(var(--v1-fs) * 1.05); margin-bottom: 6px; }
+.v1-box h2 span { font-weight: 400; color: var(--sub); font-size: .85em; margin-left: 4px; }
 .v1-ingredients { flex: none; }
 .v1-ingredients ul, .v1-drawer ul { list-style: none; margin: 0; padding: 0; }
-.v1-ingredients li, .v1-drawer li { display: flex; align-items: baseline; gap: 6px; line-height: 1.75; }
-.v1-leader { flex: 1; border-bottom: 2px dotted #c4c4c4; transform: translateY(-4px); min-width: 16px; }
+.v1-ingredients li, .v1-drawer li { display: flex; align-items: baseline; gap: 6px; line-height: 1.7; }
+.v1-leader { flex: 1; border-bottom: 2px dotted var(--line); transform: translateY(-4px); min-width: 16px; }
 .v1-ing-qty { color: var(--ink); white-space: nowrap; }
 .v1-steps { flex: 1; overflow: hidden; }
-.v1-steps ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
-.v1-steps li { display: flex; gap: 12px; text-align: left; line-height: 1.32; }
-.v1-step-n { flex: none; width: 1.4em; color: var(--sub); font-variant-numeric: tabular-nums; }
-.v1-start {
-  flex: none; min-height: 76px; border-radius: 24px;
-  font-size: calc(var(--v1-fs) * 1.2);
-}
-.v1-save { padding: 0 26px; }
+.v1-steps ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.v1-steps li { display: flex; gap: 12px; text-align: left; line-height: 1.3; }
+.v1-step-n { flex: none; width: 1.4em; color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+.v1-ov-actions { flex: none; display: flex; gap: 12px; }
+.v1-read-all { flex: none; min-height: 72px; border-radius: 22px; padding: 0 20px; }
+.v1-start { flex: 1; min-height: 72px; border-radius: 22px; font-size: calc(var(--v1-fs) * 1.2) !important; }
+.v1-save { padding: 0 24px; }
 
-/* ------------------------------------------------------------ Focus (A3) */
-.v1-focus { gap: calc(var(--v1-gap) * .7) !important; }
+/* ------------------------------------------------------------ Focus */
+.v1-focus { gap: calc(var(--v1-gap) * .75) !important; }
 .v1-focus-bar .btn { min-height: 56px; }
 .v1-exit { padding: 0 18px 0 14px; }
-.v1-ing-zone { min-width: 180px; }
-.v1-ing-zone.is-gesture-hover { background: var(--accent-light); }
-.v1-progress { font-size: calc(var(--v1-fs) * 1.2); color: var(--sub); white-space: nowrap; }
+.v1-ing-zone { min-width: 150px; }
+.v1-ing-zone.is-gesture-hover, .v1-timer-zone.is-gesture-hover { background: var(--accent-light); }
+.v1-timer-zone { min-width: 150px; gap: 8px; font-variant-numeric: tabular-nums; }
+.v1-tz-clock { font-weight: 800; }
+.v1-tz-count { font-size: .8em; padding: 1px 7px; border-radius: 10px; background: var(--fill); color: var(--ink); }
+.v1-timer-zone.is-done .v1-tz-count { background: #FFFDF9; color: var(--accent); }
+.v1-progress { font-size: calc(var(--v1-fs) * 1.15); color: var(--sub); white-space: nowrap; font-weight: 600; }
 
-.v1-stage { position: relative; flex: 1; min-height: 0; display: flex; justify-content: center; }
+.v1-stage { position: relative; flex: 1; min-height: 0; display: flex; justify-content: center; gap: 14px; }
 .v1-step-card {
   position: relative;
   width: 94%;
-  min-height: 0;
+  min-width: 0; min-height: 0;
   display: flex; flex-direction: column; gap: 10px;
-  padding: clamp(16px, 2.6vh, 30px) clamp(26px, 3.2vw, 52px);
-  border: 3px solid var(--dark); border-radius: 20px;
+  padding: clamp(14px, 2.4vh, 28px) clamp(22px, 3vw, 48px);
+  border: 3px solid var(--ink); border-radius: 22px;
   background: var(--white);
 }
-.v1-step-label { flex: none; font-size: calc(var(--v1-fs) * 1.05); font-weight: 700; color: var(--sub); letter-spacing: .08em; }
+.v1-stage.has-drawer .v1-step-card, .v1-stage.has-timers .v1-step-card { width: auto; flex: 1; }
+.v1-step-label { flex: none; font-size: calc(var(--v1-fs) * 1.05); font-weight: 800; color: var(--accent); letter-spacing: .08em; }
 .v1-step-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-right: 6px; }
 .v1-step-text {
   width: 100%;
@@ -171,30 +236,68 @@
   text-align: left;
   font-size: calc(var(--v1-step) * var(--font-scale, 1));
   font-weight: 700;
-  line-height: 1.22;
+  line-height: 1.25;
   color: var(--ink);
   overflow-wrap: anywhere;
   hyphens: auto;
 }
-.v1-step-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.v1-step-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .v1-step-ings { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--sub); }
-.v1-foot-label { margin-right: 2px; }
 .v1-tag { padding: 5px 12px; border-radius: 14px; background: var(--fill); color: var(--ink); }
 .v1-tag b { font-weight: 600; color: var(--sub); }
 .v1-timer-chip {
-  min-height: 56px; border-color: var(--accent); color: var(--accent); font-weight: 700;
-  background: var(--accent-light);
+  min-height: 56px; border-color: var(--sage) !important; color: var(--sage); font-weight: 700;
+  background: var(--sage-light) !important;
 }
 .v1-timer-chip.is-running {
   display: inline-flex; align-items: center; gap: 8px; padding: 0 18px; border-radius: 28px;
-  border: 2px dashed var(--accent); min-height: 48px;
+  border: 2px dashed var(--sage); min-height: 48px; background: transparent !important;
 }
 .v1-timer-chip .ico { width: 22px; height: 22px; }
 
+/* modeless side panels: the step card narrows, nothing is covered */
+.v1-panel-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.v1-panel-head h2 { display: flex; align-items: center; gap: 8px; font-size: calc(var(--v1-fs) * 1.1); }
+.v1-panel-head h2 .ico { width: 22px; height: 22px; color: var(--accent); }
+.v1-panel-close { min-height: 56px; padding: 0 14px; font-size: 15px !important; }
+.v1-drawer {
+  flex: none; width: min(300px, 31%);
+  padding: 12px 14px; gap: 8px; text-align: left;
+  animation: drawer-in .22s ease-out;
+}
+.v1-stage.has-drawer.has-timers .v1-drawer { width: 236px; }
+.v1-stage.has-drawer.has-timers .v1-panel-close { width: 56px; padding: 0; }
+.v1-stage.has-drawer.has-timers .v1-panel-close span { display: none; }
+.v1-drawer ul { flex: 1; min-height: 0; }
+.v1-drawer li { padding: 1px 8px; border-radius: 8px; font-size: var(--v1-fs); }
+.v1-drawer li.is-now { background: var(--accent-light); font-weight: 700; box-shadow: inset 4px 0 0 var(--accent); }
+.v1-drawer-note { flex: none; display: flex; align-items: center; gap: 6px; color: var(--sub); font-size: 13px; }
+.v1-now-key { width: 14px; height: 14px; border-radius: 3px; background: var(--accent-light); box-shadow: inset 3px 0 0 var(--accent); flex: none; }
+.v1-read-step { flex: none; width: 100%; border-color: var(--sage); color: var(--sage); font-weight: 700; background: var(--sage-light) !important; }
+
+.v1-tpanel {
+  flex: none; width: 360px;
+  padding: 10px; gap: 6px; text-align: left;
+  animation: v1-panel-in .22s ease-out;
+}
+@keyframes v1-panel-in { from { transform: translateX(24px); opacity: 0; } }
+.v1-tlist { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; overflow-x: hidden; }
+.v1-tlist .rx-timer { position: relative; flex: none; padding: 9px 6px 6px; gap: 4px; overflow: hidden; }
+.v1-tlist .rx-timer-bar { position: absolute; left: 0; right: 0; top: 0; height: 5px; border-radius: 0; }
+.v1-tlist .rx-timer-top { padding: 0 4px; }
+.v1-tp-empty { display: flex; align-items: center; gap: 8px; color: var(--sub); padding: 8px 4px; }
+.v1-tp-empty .ico { width: 20px; height: 20px; }
+.v1-quick { flex: none; }
+.v1-tp-title { flex: none; font-size: 15px; color: var(--ink); white-space: nowrap; margin-right: 2px; }
+.v1-quick .rx-tadd { flex: 1; min-width: 0; padding: 0 4px; gap: 2px; font-size: 15px !important; }
+/* the dots repeat "Step 3 of 8" from the top bar: drop them while the timer panel needs the height */
+.v1-focus:has(.v1-tpanel) .v1-dots { display: none; }
+.v1-cancel-all { flex: none; min-height: 56px; border-style: dashed; color: var(--accent); font-weight: 700; font-size: 15px !important; }
+
 .v1-dots { flex: none; display: flex; justify-content: center; gap: 10px; }
-.v1-dots i { width: 11px; height: 11px; border-radius: 50%; background: #D6D6D6; }
-.v1-dots i.is-done { background: var(--line); }
-.v1-dots i.is-current { background: var(--dark); transform: scale(1.25); }
+.v1-dots i { width: 11px; height: 11px; border-radius: 50%; background: var(--line); opacity: .55; }
+.v1-dots i.is-done { background: var(--sage); opacity: 1; }
+.v1-dots i.is-current { background: var(--accent); opacity: 1; transform: scale(1.3); }
 
 .v1-controls {
   flex: none;
@@ -206,47 +309,31 @@
 .v1-controls .btn { min-height: 60px; }
 .v1-prev { justify-self: start; min-width: 150px; }
 .v1-next { justify-self: end; min-width: 180px; font-size: calc(var(--v1-fs) * 1.15) !important; }
-.v1-read { min-width: 170px; }
+.v1-read { min-width: 160px; }
 .v1-font-group { display: flex; align-items: center; gap: 8px; }
-.v1-font { min-width: 76px; font-weight: 700; }
+.v1-font { min-width: 72px; font-weight: 700; }
 .v1-font-pct { min-width: 3.2em; text-align: center; color: var(--sub); font-variant-numeric: tabular-nums; font-size: 15px; }
 
-/* modeless ingredients drawer: sits left of the step card, which narrows; the chosen text size is kept and the step body scrolls */
-.v1-stage.has-drawer .v1-step-card { width: auto; flex: 1; margin-left: calc(min(330px, 35%) + 16px); }
-.v1-drawer {
-  left: 0; top: 0; bottom: 0;
-  width: min(330px, 35%);
-  padding: 16px 20px;
-  gap: 8px;
-}
-.v1-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.v1-drawer-head h2 { font-size: calc(var(--v1-fs) * 1.1); }
-.v1-drawer-close { min-height: 56px; padding: 0 16px; }
-.v1-drawer ul { overflow: auto; }
-.v1-drawer li { padding: 2px 8px; border-radius: 8px; font-size: calc(var(--v1-fs) * 1.05); }
-.v1-drawer li.is-now { background: var(--accent-light); font-weight: 600; box-shadow: inset 4px 0 0 var(--accent); }
-.v1-drawer-note { color: var(--sub); font-size: 13px; margin-top: auto !important; }
+/* with a side panel open the drawer already highlights this step's ingredients:
+   the card drops its tag row so the step text keeps its height (it scrolls with a cue if longer) */
+.v1 .step-more { top: clamp(14px, 2.4vh, 28px); right: clamp(22px, 3vw, 48px); bottom: auto; background: var(--ink); }
+.v1-stage.has-drawer .v1-step-ings, .v1-stage.has-timers .v1-step-ings { display: none; }
+.v1-stage.has-drawer .v1-step-foot, .v1-stage.has-timers .v1-step-foot { justify-content: flex-end; }
+.v1-stage.has-drawer .v1-step-foot:not(:has(.v1-timer-chip)), .v1-stage.has-timers .v1-step-foot:not(:has(.v1-timer-chip)) { display: none; }
 
 /* ------------------------------------------------------------ Closure */
 .v1-closure {
   width: 88%;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
-  border: 3px solid var(--dark); border-radius: 20px; text-align: center; padding: 24px;
+  border: 3px solid var(--ink); border-radius: 22px; text-align: center; padding: 24px;
+  background: var(--white);
 }
 .v1-closure-icon {
   width: 88px; height: 88px; border-radius: 50%; display: grid; place-items: center;
-  background: var(--accent-light); color: var(--accent); border: 3px solid var(--accent);
+  background: var(--sage-light); color: var(--sage); border: 3px solid var(--sage);
 }
 .v1-closure-icon .ico { width: 48px; height: 48px; stroke-width: 2.6; }
 .v1-closure h1 { font-size: calc(var(--v1-step) * 1.1); }
 .v1-closure p { color: var(--sub); font-size: calc(var(--v1-fs) * 1.2); }
 .v1-closure-actions { display: flex; gap: 16px; margin-top: 12px; flex-wrap: wrap; justify-content: center; }
 .v1-closure-actions .btn { min-height: 64px; padding: 0 28px; }
-
-/* V2 fix: chosen text size is honoured (no auto-shrink). With the drawer open the
-   drawer already highlights this step's ingredients, so the card drops its tag row
-   to give the step text the height; anything longer scrolls with a visible cue. */
-.v1 .step-more { top: clamp(16px, 2.6vh, 30px); right: clamp(26px, 3.2vw, 52px); bottom: auto; }
-.v1-stage.has-drawer .v1-step-ings { display: none; }
-.v1-stage.has-drawer .v1-step-foot { justify-content: flex-end; }
-.v1-stage.has-drawer .v1-step-foot:not(:has(.v1-timer-chip)) { display: none; }
