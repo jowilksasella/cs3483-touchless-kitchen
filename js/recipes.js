@@ -5,10 +5,54 @@
 
 const ACCENT = '#D9480F';
 
-// Shared SVG wrapper: neutral greys + one accent, viewBox 0 0 120 90.
+// ------------------------------------------------------------------ difficulty (Round 2)
+// Three non-empty levels (3 / 3 / 2). Colour-blind safe: every badge carries
+// dots + a text label, colour is only a third, redundant cue.
+// `recipe.difficulty` stays the English display label ('Easy' …) that the
+// existing views print; `recipe.difficultyId` is the filter / grouping key.
+export const DIFFICULTIES = Object.freeze([
+  Object.freeze({ id: 'easy', rank: 0, label: 'Easy', labelZh: '簡單', dots: '●○○', filled: 1, bg: '#DCEBE5', fg: '#1F5244' }),
+  Object.freeze({ id: 'medium', rank: 1, label: 'Medium', labelZh: '中等', dots: '●●○', filled: 2, bg: '#F6E9D2', fg: '#7A4B12' }),
+  Object.freeze({ id: 'hard', rank: 2, label: 'Hard', labelZh: '困難', dots: '●●●', filled: 3, bg: '#F7E2D6', fg: '#9E3410' }),
+]);
+const DIFF_BY_KEY = new Map(DIFFICULTIES.flatMap((d) => [[d.id, d], [d.label.toLowerCase(), d], [d.labelZh, d]]));
+
+/** Difficulty metadata for an id ('easy'), label ('Easy' / '簡單') or recipe object; null if unknown. */
+export function difficultyMeta(d) {
+  const key = d && typeof d === 'object' ? d.difficultyId ?? d.difficulty : d;
+  return DIFF_BY_KEY.get(String(key ?? '').trim().toLowerCase()) ?? DIFF_BY_KEY.get(String(key ?? '').trim()) ?? null;
+}
+
+/** 0 easy, 1 medium, 2 hard; -1 when unknown. Accepts the same inputs as difficultyMeta. */
+export function difficultyRank(d) {
+  return difficultyMeta(d)?.rank ?? -1;
+}
+
+/**
+ * Group recipes by difficulty, easy → hard. Always returns the three groups
+ * (a group may be empty for a filtered list); recipe order inside a group is
+ * the order of `list`. Each group: { id, difficulty: meta, recipes, minMinutes, maxMinutes }.
+ */
+export function groupByDifficulty(list = RECIPES) {
+  return DIFFICULTIES.map((meta) => {
+    const recipes = list.filter((r) => difficultyMeta(r)?.id === meta.id);
+    const mins = recipes.map((r) => r.minutes);
+    return {
+      id: meta.id,
+      difficulty: meta,
+      recipes,
+      minMinutes: mins.length ? Math.min(...mins) : null,
+      maxMinutes: mins.length ? Math.max(...mins) : null,
+    };
+  });
+}
+
+// Shared SVG wrapper, viewBox 0 0 120 90. The backdrop is transparent unless
+// the page defines `--art-bg` (e.g. warm #EFE6D8), so no cold grey box shows
+// on warm cards. (CSS variables work in the inline `style`, not in `fill=`.)
 const svg = (body) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 90" role="img" aria-hidden="true">` +
-  `<rect width="120" height="90" rx="8" fill="#F1F1F1"/>${body}</svg>`;
+  `<rect width="120" height="90" rx="8" style="fill:var(--art-bg, transparent)"/>${body}</svg>`;
 
 // A plate seen from above-ish, used by several dishes.
 const plate = '<ellipse cx="60" cy="56" rx="44" ry="20" fill="#FFFFFF" stroke="#A0A0A0" stroke-width="2"/>';
@@ -55,7 +99,7 @@ export const RECIPES = [
     name: 'Pancakes',
     minutes: 20,
     servings: 2,
-    difficulty: 'Easy',
+    difficulty: 'Medium',
     tags: ['breakfast', 'sweet'],
     ingredients: [
       { name: 'Plain flour', qty: '150 g' },
@@ -121,7 +165,7 @@ export const RECIPES = [
     name: 'Beef Stew',
     minutes: 90,
     servings: 4,
-    difficulty: 'Medium',
+    difficulty: 'Hard', // browning in batches + two-stage slow simmer
     tags: ['slow', 'beef', 'one-pot'],
     ingredients: [
       { name: 'Beef chuck', qty: '600 g' },
@@ -156,7 +200,7 @@ export const RECIPES = [
     name: 'Cookies',
     minutes: 35,
     servings: 12,
-    difficulty: 'Easy',
+    difficulty: 'Hard', // precise oven temperature + creaming + timed bake
     tags: ['baking', 'sweet'],
     ingredients: [
       { name: 'Butter', qty: '115 g, softened' },
@@ -192,7 +236,7 @@ export const RECIPES = [
     name: 'Corn Soup',
     minutes: 25,
     servings: 3,
-    difficulty: 'Easy',
+    difficulty: 'Medium',
     tags: ['soup'],
     ingredients: [
       { name: 'Sweetcorn', qty: '1 can (400 g)' },
@@ -293,7 +337,7 @@ const TAG_ZH = {
   quick: '快速', rice: '飯類', 'stir-fry': '炒', breakfast: '早餐', sweet: '甜點', vegetarian: '素食',
   slow: '慢煮', beef: '牛肉', 'one-pot': '一鍋煮', baking: '烘焙', soup: '湯', chicken: '雞肉', 'no-cook': '免煮',
 };
-const DIFFICULTY_ZH = { Easy: '容易', Medium: '中等', Hard: '困難' };
+const DIFFICULTY_ZH = Object.fromEntries(DIFFICULTIES.map((d) => [d.label, d.labelZh])); // 簡單 / 中等 / 困難
 
 // [name, [ [ingredient, qty], … ] in the same order as English, [step text, …] ]
 const ZH = {
@@ -374,6 +418,7 @@ const ZH = {
 for (const r of RECIPES) {
   const [nameZh, ings, steps] = ZH[r.id];
   r.nameZh = nameZh;
+  r.difficultyId = difficultyMeta(r.difficulty).id;
   r.difficultyZh = DIFFICULTY_ZH[r.difficulty] ?? r.difficulty;
   r.tagsZh = r.tags.map((t) => TAG_ZH[t] ?? t);
   r.ingredients.forEach((ing, i) => { ing.nameZh = ings[i][0]; ing.qtyZh = ings[i][1]; });
