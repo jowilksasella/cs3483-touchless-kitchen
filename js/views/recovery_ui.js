@@ -102,7 +102,8 @@ const pct = (tm) => (tm.done ? 0 : Math.max(0, Math.min(100, (tm.remainingMs / M
  * One timer with full controls: name + clock + progress bar, then
  * +1 min / −1 min / pause|resume / check / cancel (done → Dismiss).
  */
-export function timerRow(tm, { cls = '' } = {}) {
+export function timerRow(tm, { cls = '', minus = true } = {}) {
+  // minus:false → 4 controls (+1 min / pause / check / cancel), needs ≥ 236 px (V2 band, V3 dock)
   const st = timerState(tm);
   const label = trLabel(tm.label);
   const clock = tm.done ? t('Done!') : formatClock(tm.remainingMs);
@@ -113,11 +114,11 @@ export function timerRow(tm, { cls = '' } = {}) {
   const controls = tm.done
     ? ctl('TIMER_CANCEL', id, icon('check'), t('Dismiss'), ' data-wide="1"')
     : ctl('TIMER_ADJUST', { id: tm.id, deltaMs: 60000 }, '', t('+1 min'))
-      + ctl('TIMER_ADJUST', { id: tm.id, deltaMs: -60000 }, '', t('−1 min'))
+      + (minus ? ctl('TIMER_ADJUST', { id: tm.id, deltaMs: -60000 }, '', t('−1 min')) : '')
       + (tm.paused ? ctl('TIMER_RESUME', id, icon('play'), t('Resume')) : ctl('TIMER_PAUSE', id, icon('pause'), t('Pause')))
       + ctl('TIMER_CHECK', null, icon('speaker'), t('Check'))
       + ctl('TIMER_CANCEL', id, icon('close'), t('Cancel'));
-  return `<div class="rx-timer is-${st} ${cls}" data-timer-row="${esc(tm.id)}">
+  return `<div class="rx-timer is-${st}${minus ? '' : ' rx-timer--4'} ${cls}" data-timer-row="${esc(tm.id)}">
     <div class="rx-timer-top"><span class="rx-timer-name">${icon(tm.done ? 'bell' : tm.paused ? 'pause' : 'timer')}${esc(label)}</span>
       ${tm.paused ? `<span class="rx-timer-state">${esc(t('Paused'))}</span>` : ''}
       <span class="rx-timer-clock" data-timer-clock="${esc(tm.id)}">${esc(clock)}</span></div>

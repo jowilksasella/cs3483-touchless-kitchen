@@ -22,6 +22,7 @@ import {
   difficultyBadge, undoButton, feedbackLine, countdownBar, recoveryBox,
   timerRow, timerQuickAdd, readIngredientsButton, patchTimers, recoveryKey,
 } from './recovery_ui.js';
+import { createTimerPager } from './timer_pager.js';
 
 const SCREEN_LABEL = { home: 'Home', overview: 'Recipe overview', focus: 'Cooking focus mode' };
 const PILLS = [
@@ -36,6 +37,7 @@ export function createView({ root, dispatch, helpers }) {
   const { esc, icon, gestureAttrs: g, formatClock, COMMANDS_BY_SCREEN, RECIPES, t: tr, sayCmd, trLabel } = helpers;
   let lastKey = null;
   const stepScroll = createStepScroll(root, { body: '.v1-step-body', host: '.v1-step-card' });
+  const pager = createTimerPager(root);
 
   root.classList.add('v1');
 
@@ -247,14 +249,15 @@ export function createView({ root, dispatch, helpers }) {
     if (!vm.timersOpen || vm.completed) return '';
     const ts = vm.activeTimers;
     const live = ts.filter((t) => !t.done).length;
-    const list = ts.length ? ts.map((tm) => timerRow(tm)).join('')
+    const list = ts.length ? pager.list(ts, { per: 3, cls: 'v1-tlist' })
       : `<p class="v1-tp-empty">${icon('timer')}${esc(tr('No active timers'))}</p>`;
-    // Compact head = title + "new 1 / 3 / 5 min" (the top-bar Timers button, now "×", closes the panel),
-    // so two timers with all their controls fit without scrolling — a hand cursor cannot scroll.
+    // Compact head = title + "new 1 / 3 / 5 min" (the top-bar Timers button, now "×", closes the panel).
+    // The list never scrolls (a hand cursor cannot scroll): it pages with ‹ 1 / 2 › (timer_pager.js).
+    const cancelAll = live >= 2 ? `<button class="btn v1-cancel-all"${g('TIMER_CANCEL_ALL')}>${icon('close')}${esc(tr('Cancel all timers'))}</button>` : '';
     return `<aside class="drawer v1-tpanel" aria-label="${esc(tr('Timers'))}">
       ${timerQuickAdd({ cls: 'v1-quick', label: `<b class="v1-tp-title">${esc(tr('New timer'))}</b>` })}
-      <div class="v1-tlist v1-scroll">${list}</div>
-      ${live >= 2 ? `<button class="btn v1-cancel-all"${g('TIMER_CANCEL_ALL')}>${icon('close')}${esc(tr('Cancel all timers'))}</button>` : ''}
+      ${list}
+      ${pager.nav({ cls: 'v1-tfoot', extra: cancelAll })}
     </aside>`;
   }
 
@@ -366,7 +369,7 @@ export function createView({ root, dispatch, helpers }) {
         q?.focus();
         q?.setSelectionRange?.(q.value.length, q.value.length);
       }
-      if (vm.screen === 'focus') stepScroll.update();
+      if (vm.screen === 'focus') { pager.fit(); stepScroll.update(); }
     } else {
       patchTimers(root, vm);
     }
@@ -374,6 +377,7 @@ export function createView({ root, dispatch, helpers }) {
 
   function destroy() {
     stepScroll.destroy();
+    pager.destroy();
     root.removeEventListener('submit', onSubmit);
     root.classList.remove('v1');
     root.innerHTML = '';

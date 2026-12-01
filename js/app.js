@@ -28,8 +28,8 @@ import { getRecipe } from './recipes.js';
  *  the store, timers and TTS keep running; only the view module is swapped. */
 export const VARIANTS = {
   1: { n: 1, name: 'Warm Classic Drawer', short: 'Classic Drawer', view: './views/variant1_view.js' },
-  2: { n: 2, name: 'Culinary Editorial Flow', short: 'Editorial Flow', view: './views/variant2_view.js' },
-  3: { n: 3, name: 'High-Contrast Accessibility Studio', short: 'Accessibility Studio', view: './views/variant3_view.js' },
+  2: { n: 2, name: 'Warm Difficulty Workbench', short: 'Difficulty Workbench', view: './views/variant2_view.js' },
+  3: { n: 3, name: 'Warm Kitchen Dock', short: 'Kitchen Dock', view: './views/variant3_view.js' },
 };
 
 const SAVED_KEY = 'touchlessKitchen.saved.v1';

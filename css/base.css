@@ -417,6 +417,15 @@ html:lang(zh-Hant) .pip:empty::after { content: "鏡頭預覽"; }
 .rx-tadd { min-height: 56px; padding: 0 12px; gap: 4px; border-radius: 14px; white-space: nowrap; }
 .rx-tadd .ico { width: 16px; height: 16px; }
 .rx-read-ing { gap: 8px; }
+.rx-timer--4 .rx-timer-ctrls { grid-template-columns: repeat(4, minmax(56px, 1fr)); }
+/* timer list pages instead of scrolling (js/views/timer_pager.js): a hand cursor cannot scroll */
+.rx-tlist { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+.rx-tlist > .rx-timer { flex: none; }
+.rx-pager { flex: none; display: flex; align-items: center; gap: 8px; }
+.rx-pager:not(.is-paged):empty { display: none; }
+.rx-pg-group { display: inline-flex; align-items: center; gap: 4px; }
+.rx-pg { min-width: 56px; width: 56px; min-height: 56px; padding: 0; border-radius: 14px; }
+.rx-pg-label { min-width: 3.4em; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--sub); }
 
 /* ------------------------------------------------------------ clean screenshot mode */
 body.clean .dev-console,

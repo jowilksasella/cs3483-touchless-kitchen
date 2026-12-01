@@ -427,7 +427,7 @@ export function initDemoControls(app) {
       say('next step');
       await sleep(1300);
       check('mis-heard next -> step 4', st().stepIndex === 3 && st().undoEntry?.label === 'Next step');
-      step('The bottom bar offers “Undo: Next step” for 5 s. Point at it and close the hand — back to Step 3.', 2, N);
+      step('An “Undo: Next step” button appears (V1 bottom bar · V2 top capsule · V3 safety strip). Point at it and close the hand — back to Step 3.', 2, N);
       await grabOr('[data-gesture="UNDO"]:not([aria-disabled="true"])', 'undo', 'Undo');
       check('Undo restored step 3', st().screen === 'focus' && st().stepIndex === 2 && /^Undone/.test(st().lastFeedback?.message ?? ''));
       hideCursor();
