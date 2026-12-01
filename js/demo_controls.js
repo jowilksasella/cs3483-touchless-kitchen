@@ -12,10 +12,13 @@ import { esc } from './ui_helpers.js';
 import { t, gloss } from './i18n.js';
 
 const EXTRA_VOICE = {
-  home: ['Search curry', 'Open tomato and egg'],
-  overview: ['Save this recipe', 'Start the recipe'],
-  focus: ['Set a timer for 10 seconds', 'Show ingredients', 'Close ingredients', 'Read slower', 'Cancel timer', 'Banana phone'],
+  home: ['Search curry', 'Open tomato and egg', 'Medium recipes', 'Hard recipes', 'Open egg', 'Undo', 'Banana phone'],
+  overview: ['Save this recipe', 'Start the recipe', 'Go home', 'Wrong command'],
+  focus: ['Set a timer for 10 seconds', 'Add 1 minute', 'Minus 1 minute', 'How much time left', 'Open timers', 'Close timers',
+    'Cancel all timers', 'What ingredients for this step', 'Show ingredients', 'Close ingredients', 'Cancel that', 'Read slower', 'Banana phone', 'Timmy'],
 };
+/** Extra chips while a recovery bar waits for an answer (ADR 28 voice rules). */
+const RECOVERY_VOICE = ['Yes', 'No', 'First', 'Second', 'Never mind'];
 
 export function initDemoControls(app) {
   const panel = document.getElementById('dev-console');
@@ -74,6 +77,8 @@ export function initDemoControls(app) {
         <button class="dc-btn" data-walk="1"><b>${L('① Full touchless cooking flow')}</b><span>${L('Dwell a card → voice save → grab Start → swipe steps → Ingredients hot zone → voice timer → pinch text → finish → Exit')}</span></button>
         <button class="dc-btn" data-walk="2"><b>${L('② Step-1 swipe-right boundary')}</b><span>${L('Swipe right on Step 1 stays in Focus and explains; only “Exit” leaves; on Overview swipe right = Home')}</span></button>
         <button class="dc-btn" data-walk="3"><b>${L('③ 10-second voice timer')}</b><span>${L('“Set a timer for 10 seconds” → countdown → ring + spoken alert + pulse (closed loop)')}</span></button>
+        <button class="dc-btn" data-walk="4"><b>${L('④ Error recovery: Undo, “Did you mean”, confirm')}</b><span>${L('Mis-heard “Next step” → grab Undo · unrecognised “timmy” → grab a suggestion · “Open egg” → pick one · “Cancel all timers” → confirm, then Undo')}</span></button>
+        <button class="dc-btn" data-walk="5"><b>${L('⑤ Ingredients + timers while cooking')}</b><span>${L('Ingredients drawer → read this step aloud → “Set timer” → “Add 1 minute” → “Check timer” → timer panel: new 1 min, pause, cancel')}</span></button>
         <button class="dc-btn" data-walk="stop">${L('Stop walkthrough [Esc]')}</button>
       </div>
       <p class="dc-hint">${L('The console closes while a walkthrough runs; captions appear at the top.')}</p>
@@ -141,15 +146,19 @@ export function initDemoControls(app) {
   });
 
   // ---------------------------------------------------------------- voice chips
+  const chipKey = (state) => `${state.screen}|${state.recovery ? state.recovery.options.length : 0}`;
   function voiceChips(screen) {
-    const cmds = [...(COMMANDS_BY_SCREEN[screen] ?? []), ...(EXTRA_VOICE[screen] ?? [])];
-    q('[data-voice-chips]').innerHTML = cmds.map((c) => `<button class="dc-chip" data-say="${esc(c)}">${esc(c)}${gloss(c) ? ` <small class="say-gloss">${esc(gloss(c))}</small>` : ''}</button>`).join('');
+    const pending = Boolean(app.store.getState().recovery);
+    const cmds = [...new Set([...(pending ? RECOVERY_VOICE : []), ...(COMMANDS_BY_SCREEN[screen] ?? []), ...(EXTRA_VOICE[screen] ?? [])])];
+    const chip = (c) => `<button class="dc-chip${pending && RECOVERY_VOICE.includes(c) ? ' is-on' : ''}" data-say="${esc(c)}">${esc(c)}${gloss(c) ? ` <small class="say-gloss">${esc(gloss(c))}</small>` : ''}</button>`;
+    q('[data-voice-chips]').innerHTML = (pending ? `<span class="dc-hint" style="width:100%;margin:0">${esc(t('Recovery (pending answer)'))}</span>` : '')
+      + cmds.map(chip).join('');
   }
 
   // ---------------------------------------------------------------- status
   function refresh() {
     const state = app.store.getState();
-    if (state.screen !== lastChipScreen) { lastChipScreen = state.screen; voiceChips(state.screen); }
+    if (chipKey(state) !== lastChipScreen) { lastChipScreen = chipKey(state); voiceChips(state.screen); }
     if (panel.hidden) return;
     if (tab === 'status') {
       const s = app.status;
@@ -161,7 +170,9 @@ export function initDemoControls(app) {
         `libraries ${g?.libraries ? JSON.stringify(g.libraries) : 'loading…'}`,
         `mic       ${s.mic}${s.micMsg ? `\n          ${s.micMsg}` : ''}  (supported ${s.voiceSupported})`,
         `tts       ${state.tts.status}  rate ${state.tts.rate}  supported ${s.ttsSupported}  voice ${s.ttsVoice ?? '—'}`,
-        `timers    ${state.timers.map((t) => `${t.id}:${t.done ? 'done' : t.paused ? 'paused' : 'run'}`).join(' ') || '—'}`,
+        `timers    ${state.timers.map((t) => `${t.id}:${t.done ? 'done' : t.paused ? 'paused' : 'run'}`).join(' ') || '—'}${state.timersOpen ? '  (panel open)' : ''}`,
+        `undo      ${state.undoEntry ? state.undoEntry.label : '—'}`,
+        `recovery  ${state.recovery ? `${state.recovery.kind} [${state.recovery.options.map((o) => o.label).join(' | ')}]` : '—'}`,
         `saved     ${state.saved.join(', ') || '—'}`,
         `hover     ${app.pointer.hoverKey ?? '—'}`,
       ].join('\n');
@@ -169,7 +180,7 @@ export function initDemoControls(app) {
     }
   }
   function onRender(state) {
-    if (state.screen !== lastChipScreen) refresh();
+    if (chipKey(state) !== lastChipScreen) refresh();
   }
   function onLog(kind, detail) {
     const d = typeof detail === 'string' ? detail : JSON.stringify(detail);
@@ -393,6 +404,137 @@ export function initDemoControls(app) {
       step('Done — a closed loop: speak → see the countdown → hear and see the alert.', 5, N);
       await sleep(1800);
     },
+    // ④ Round 2 error recovery (professor comment B): one-level Undo, unrecognised → suggestions, ambiguous / risky → confirm.
+    4: async (step, check) => {
+      const N = 8;
+      const opt = (i) => `[data-gesture="CONFIRM_RECOVERY"][data-args*='"index":${i}}']`;
+      /** Point at a recovery/undo target and grab it; if this variant has no on-screen target, answer by voice instead. */
+      const grabOr = async (selector, spoken, label) => {
+        const present = Boolean(app.screenEl.querySelector(selector));
+        check(`on-screen target for ${label}`, present);
+        if (present) { await pointAt(selector, 600); await sleep(250); app.simulateGesture({ type: 'grab' }); } else { hideCursor(); say(spoken); }
+        await sleep(1400);
+      };
+      app.dispatch({ type: 'RESET' }, 'sim');
+      app.dispatch({ type: 'TIMER_CANCEL' }, 'sim');
+      hideCursor();
+      await sleep(300);
+      say('open fried rice'); await sleep(500);
+      say('start cooking'); await sleep(500);
+      say('next step'); await sleep(400);
+      say('next step'); await sleep(900);
+      step('Cooking: Fried Rice, Step 3. The cook says “Next step”, but the microphone also hears it a second time — now on Step 4 by mistake.', 1, N);
+      say('next step');
+      await sleep(1300);
+      check('mis-heard next -> step 4', st().stepIndex === 3 && st().undoEntry?.label === 'Next step');
+      step('The bottom bar offers “Undo: Next step” for 5 s. Point at it and close the hand — back to Step 3.', 2, N);
+      await grabOr('[data-gesture="UNDO"]:not([aria-disabled="true"])', 'undo', 'Undo');
+      check('Undo restored step 3', st().screen === 'focus' && st().stepIndex === 2 && /^Undone/.test(st().lastFeedback?.message ?? ''));
+      hideCursor();
+      step('Unrecognised: the mic hears “timmy”. The dashed recovery box shows what was heard, why it failed, and timer suggestions.', 3, N);
+      say('timmy');
+      await sleep(1800);
+      const rec = st().recovery;
+      check('unrecognised -> recovery with 2-3 suggestions', rec?.kind === 'unrecognised' && rec.options.length >= 2 && rec.options.length <= 3);
+      check('suggestion 1 = Set timer for 5 minutes', rec?.options[0]?.label === 'Set timer for 5 minutes');
+      step('Grab suggestion 1 “Set timer for 5 minutes” — it runs at once, no need to repeat the command.', 4, N);
+      await grabOr(opt(0), 'first', 'suggestion 1');
+      check('suggestion executed: timer added, box closed', st().timers.length === 1 && st().recovery === null);
+      hideCursor();
+      say('exit'); await sleep(500);
+      say('back'); await sleep(700);
+      step('Back on Home, “Open egg” matches several dishes: pick one instead of guessing. Hold still on option 2 (dwell).', 5, N);
+      say('open egg');
+      await sleep(1600);
+      const amb = st().recovery;
+      check('open egg -> pick-one confirm (3 dishes + Cancel)', st().screen === 'home' && amb?.kind === 'confirm' && amb.reason === 'ambiguous-open' && amb.options.length === 4);
+      const want = amb?.options[1]?.action?.id;
+      if (app.screenEl.querySelector(opt(1))) {
+        check('on-screen target for dish option 2', true);
+        await pointAt(opt(1), 700);
+        await sleep(1400); // 0.9 s dwell
+      } else { check('on-screen target for dish option 2', false); say('second'); await sleep(1200); }
+      check(`dwell on option 2 opened ${want}`, st().screen === 'overview' && st().recipeId === want && st().recovery === null);
+      hideCursor();
+      say('start cooking'); await sleep(600);
+      say('set timer for 3 minutes'); await sleep(600);
+      step('Two timers are running. “Cancel all timers” is high-risk, so it asks first: grab “Confirm cancel”.', 6, N);
+      say('cancel all timers');
+      await sleep(1600);
+      check('cancel all (2 timers) -> confirm first, nothing cancelled yet', st().recovery?.reason === 'cancel-all-timers' && st().timers.length === 2);
+      await grabOr(opt(0), 'confirm', 'Confirm cancel');
+      check('confirmed: all timers cancelled', st().timers.length === 0 && st().recovery === null);
+      hideCursor();
+      step('Changed your mind? Say “Undo” — both timers come back with the time they had.', 7, N);
+      say('undo');
+      await sleep(1600);
+      check('voice Undo restored both timers', st().timers.length === 2 && st().timers.every((t) => !t.done));
+      app.dispatch({ type: 'TIMER_CANCEL' }, 'sim');
+      step('Done — mis-heard, unrecognised and risky commands can all be recovered in one step.', 8, N);
+      await sleep(1600);
+    },
+    // ⑤ Round 2 in-cooking ingredients + timers (professor comment A).
+    5: async (step, check) => {
+      const N = 8;
+      app.dispatch({ type: 'RESET' }, 'sim');
+      app.dispatch({ type: 'TIMER_CANCEL' }, 'sim');
+      app.dispatch({ type: 'CLOSE_INGREDIENTS' }, 'sim');
+      hideCursor();
+      await sleep(300);
+      say('open fried rice'); await sleep(500);
+      say('start cooking'); await sleep(500);
+      say('next step'); await sleep(400);
+      say('next step'); await sleep(700);
+      step('Cooking: Fried Rice, Step 3. Hover “Ingredients” for 0.6 s — the drawer highlights what this step needs.', 1, N);
+      await pointAt('[data-gesture="TOGGLE_INGREDIENTS"]', 600);
+      await sleep(1100);
+      check('0.6 s dwell opened the ingredients drawer at step 3', st().ingredientsOpen === true && st().stepIndex === 2);
+      step('Grab “Read ingredients”: “Step 3 needs cooked rice, 2 bowls.” — no need to look at the screen.', 2, N);
+      const t0 = Date.now();
+      const readSel = '[data-gesture="READ_INGREDIENTS"]';
+      if (app.screenEl.querySelector(readSel)) { await pointAt(readSel, 600); await sleep(250); app.simulateGesture({ type: 'grab' }); } else { hideCursor(); say('read ingredients'); }
+      await sleep(1600);
+      check('step ingredients read aloud', app.log.some((l) => l.kind === 'speak' && /^Step 3 needs/.test(l.detail) && l.t >= t0));
+      hideCursor();
+      step('Voice: “Set timer for 5 minutes”, then “Add 1 minute” — now 6 minutes.', 3, N);
+      say('set timer for 5 minutes'); await sleep(1200);
+      say('add 1 minute'); await sleep(1400);
+      const stepTimer = st().timers[0];
+      check('voice timer + 1 min = 6 min', st().timers.length === 1 && stepTimer?.durationMs === 360000);
+      step('Voice: “Check timer” — the time left is spoken aloud.', 4, N);
+      const t1 = Date.now();
+      say('check timer');
+      await sleep(1800);
+      check('time left spoken', app.log.some((l) => l.kind === 'speak' && /left on/.test(l.detail) && l.t >= t1));
+      step('Hold still on “Timers” — the modeless timer panel opens beside the step.', 5, N);
+      const tz = '[data-gesture="TOGGLE_TIMER_PANEL"]';
+      if (app.screenEl.querySelector(tz)) { await pointAt(tz, 600); await sleep(1400); } else { check('on-screen timer panel toggle', false); say('open timers'); await sleep(900); }
+      check('timer panel open, step still shown', st().timersOpen === true && st().screen === 'focus' && st().stepIndex === 2);
+      step('In the panel: grab “+ 1 min” to add a second timer, then pause it.', 6, N);
+      const addSel = `[data-gesture="TIMER_ADD"][data-args*='"durationMs":60000,']`;
+      check('on-screen “new 1 min timer” button', Boolean(app.screenEl.querySelector(addSel)));
+      if (app.screenEl.querySelector(addSel)) { await pointAt(addSel, 600); await sleep(250); app.simulateGesture({ type: 'grab' }); } else { say('set timer for 1 minute'); }
+      await sleep(1200);
+      const extra = st().timers.find((t) => t.id !== stepTimer?.id);
+      check('second timer added', st().timers.length === 2 && extra?.durationMs === 60000);
+      const pauseSel = `[data-gesture="TIMER_PAUSE"][data-args*='"id":"${extra?.id}"']`;
+      check('on-screen pause for that timer', Boolean(app.screenEl.querySelector(pauseSel)));
+      if (app.screenEl.querySelector(pauseSel)) { await pointAt(pauseSel, 600); await sleep(250); app.simulateGesture({ type: 'grab' }); }
+      await sleep(1200);
+      check('that timer paused, step timer still running', st().timers.find((t) => t.id === extra?.id)?.paused === true && st().timers.find((t) => t.id === stepTimer?.id)?.paused === false);
+      step('Grab “Cancel” on the paused timer — the step timer keeps running.', 7, N);
+      const cancelSel = `[data-gesture="TIMER_CANCEL"][data-args*='"id":"${extra?.id}"']`;
+      check('on-screen cancel for that timer', Boolean(app.screenEl.querySelector(cancelSel)));
+      if (app.screenEl.querySelector(cancelSel)) { await pointAt(cancelSel, 600); await sleep(250); app.simulateGesture({ type: 'grab' }); }
+      await sleep(1300);
+      check('only the step timer is left', st().timers.length === 1 && st().timers[0].id === stepTimer?.id && !st().timers[0].paused);
+      hideCursor();
+      app.dispatch({ type: 'CLOSE_TIMER_PANEL' }, 'sim');
+      app.dispatch({ type: 'CLOSE_INGREDIENTS' }, 'sim');
+      app.dispatch({ type: 'TIMER_CANCEL' }, 'sim');
+      step('Done — ingredients and timers are checked and controlled without leaving the step.', 8, N);
+      await sleep(1600);
+    },
   };
 
   async function runWalk(id) {
@@ -427,7 +569,7 @@ export function initDemoControls(app) {
   }
 
   voiceChips(app.store.getState().screen);
-  lastChipScreen = app.store.getState().screen;
+  lastChipScreen = chipKey(app.store.getState());
 
   return { toggle, setOpen, toggleClean, refresh, relabel, onRender, onLog, runWalk, stopWalk, sim, get running() { return run?.id ?? null; } };
 }
