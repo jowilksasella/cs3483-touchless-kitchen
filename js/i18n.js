@@ -145,7 +145,36 @@ export const ZH = {
   'Time is up: a ring, a spoken “Timer finished…”, an orange pulse on the timer and the screen edge.': '時間到：鈴聲、語音「計時完成…」，計時器和螢幕邊框亦會閃橙色。',
   'Voice: “Cancel timer” dismisses it.': '語音 “Cancel timer” 即可關閉。',
   'Done — a closed loop: speak → see the countdown → hear and see the alert.': '完成 — 閉環回饋：說出指令 → 看到倒數 → 聽到並看到提示。',
+  // Round 2: difficulty, timers, ingredients read-out, error recovery
+  'Easy': '簡單', 'Medium': '中等', 'Hard': '困難', 'Difficulty': '難度', 'Easy recipes': '簡單食譜', 'Medium recipes': '中等食譜',
+  'Hard recipes': '困難食譜', '{d} · {m} min': '{d} · {m} 分鐘', '{a}–{b} min': '{a}–{b} 分鐘',
+  'Timers': '計時器', 'Manage timers': '管理計時器', 'No active timers': '沒有進行中的計時器', 'Check timer': '報時',
+  '+1 min': '+1 分鐘', '−1 min': '−1 分鐘', 'Add 1 minute': '加 1 分鐘', 'Remove 1 minute': '減 1 分鐘',
+  'Cancel all timers': '取消全部計時器', 'Time left': '剩餘時間', 'Paused': '已暫停', 'Running': '計時中',
+  'Read ingredients': '朗讀本步材料', 'Read all ingredients': '朗讀全部材料', 'Ingredients for this step': '此步驟材料',
+  'Undo': '復原', 'Undo: {label}': '復原：{label}', 'Did you mean…?': '你是不是想說…？', 'Heard “{h}”': '聽到「{h}」',
+  'Pick one': '請選擇一項', 'Confirm': '確認', 'Confirm cancel': '確認取消', 'Keep timers': '保留計時器', 'Cancel': '取消',
+  'Not understood': '無法理解', 'Wrong screen for this command': '此畫面不適用這個指令', 'No such dish': '沒有這道菜式',
+  'No length heard': '沒有聽到時間長度', 'Nothing heard': '沒有聽到內容', 'Needs confirming': '需要確認',
+  'Say an option, “first”, “second”…, or “No”': '說出選項、“first”、“second”…，或說 “No”',
 };
+
+/** Reason codes on state.recovery / UNRECOGNISED → short English text (translate with t()). */
+export const RECOVERY_REASON_TEXT = Object.freeze({
+  'not-understood': 'Not understood', 'wrong-screen': 'Wrong screen for this command', 'no-dish': 'No such dish',
+  'no-duration': 'No length heard', empty: 'Nothing heard', 'ambiguous-open': 'Pick one', 'cancel-all-timers': 'Needs confirming',
+});
+
+/** Undo labels (state.undoEntry.label) → 繁體中文. */
+export const UNDO_LABEL_ZH = Object.freeze({
+  'Open recipe': '打開食譜', 'Go home': '回主頁', 'Start cooking': '開始烹調', 'Exit cooking': '離開烹調模式',
+  'Next step': '下一步', 'Previous step': '上一步', 'Back': '返回', 'Save recipe': '收藏食譜', 'Remove from Saved': '從收藏移除',
+  'Search': '搜尋', 'Change filter': '更改篩選', 'Open ingredients': '打開材料', 'Close ingredients': '關閉材料',
+  'Open timers': '打開計時器', 'Close timers': '關閉計時器', 'Text size': '字體大小', 'Add timer': '新增計時器',
+  'Adjust timer': '調整計時器', 'Pause timer': '暫停計時器', 'Resume timer': '繼續計時器', 'Cancel timer': '取消計時器',
+  'Cancel all timers': '取消全部計時器', 'Last action': '上一個操作',
+});
+export const trUndoLabel = (label) => (current === 'zh' ? UNDO_LABEL_ZH[label] ?? label : label);
 
 /** Translate a UI string (English key) and fill {placeholders}. */
 export function t(en, params) {
@@ -163,8 +192,35 @@ export const GLOSS = {
   'Search curry': '搜尋咖哩', 'Open tomato and egg': '打開番茄炒蛋', 'Save this recipe': '收藏此食譜', 'Start the recipe': '開始食譜',
   'Set a timer for 10 seconds': '計時 10 秒', 'Show ingredients': '顯示材料', 'Close ingredients': '關閉材料',
   'Read slower': '放慢朗讀', 'Cancel timer': '取消計時', 'Banana phone': '無效指令測試',
+  // Round 2
+  'Easy recipes': '簡單食譜', 'Medium recipes': '中等食譜', 'Hard recipes': '困難食譜', 'Read ingredients': '朗讀本步材料',
+  'What ingredients for this step': '此步驟要甚麼材料', 'Check timer': '報時', 'How much time left': '還剩多少時間',
+  'Add 1 minute': '加 1 分鐘', 'Minus 1 minute': '減 1 分鐘', 'Open timers': '打開計時器', 'Close timers': '關閉計時器',
+  'Cancel all timers': '取消全部計時器', 'Undo': '復原', 'Cancel that': '撤銷上一個指令', 'Wrong command': '指令錯了',
+  'Confirm': '確認', 'Yes': '是', 'No': '不要', 'Never mind': '算了', 'First': '第一項', 'Second': '第二項', 'Third': '第三項',
+  'Open egg': '打開「蛋」（多項符合）',
 };
-export const gloss = (cmd) => (current === 'zh' ? GLOSS[cmd] ?? '' : '');
+/** Chinese gloss for a spoken command; "Open <Dish>" glosses any recipe name. */
+export function gloss(cmd) {
+  if (current !== 'zh') return '';
+  if (GLOSS[cmd]) return GLOSS[cmd];
+  const m = /^Open (.+)$/i.exec(String(cmd ?? ''));
+  const r = m && BY_NAME.get(m[1].toLowerCase());
+  return r ? `打開${r.nameZh}` : '';
+}
+
+/**
+ * A recovery option label (state.recovery.options[i].label) in the UI language:
+ * dish names → Chinese name, bar buttons (Confirm cancel / Keep timers / Cancel) → t(),
+ * spoken suggestions → their gloss. English mode: unchanged.
+ */
+export function trOption(label) {
+  if (current !== 'zh') return label;
+  const r = BY_NAME.get(String(label).toLowerCase());
+  if (r) return r.nameZh;
+  if (Object.prototype.hasOwnProperty.call(ZH, label)) return ZH[label];
+  return gloss(label) || label;
+}
 
 // ------------------------------------------------------------------ recipes
 const BY_NAME = new Map(RECIPES.map((r) => [r.name.toLowerCase(), r]));
@@ -216,12 +272,66 @@ export function trLabel(label) {
 }
 
 // ------------------------------------------------------------------ feedback messages (state.js + parser hints)
-const FILTER_ZH = { all: '全部食譜', quick: '快速食譜', saved: '已收藏食譜' };
+const FILTER_ZH = { all: '全部食譜', easy: '簡單食譜', medium: '中等食譜', hard: '困難食譜', quick: '快速食譜', saved: '已收藏食譜' };
 const RATE_ZH = { slow: '慢', fast: '快', normal: '正常' };
 /** `"A", "B" or "C"` → `"A"、"B" 或 "C"` (commands stay English). */
 const list = (s) => s.replace(/", "/g, '"、"').replace(/" or "/g, '" 或 "').replace(/", or "/g, '" 或 "');
 
+// Ingredient "Name (qty)" → Chinese, looked up across all recipes (name + qty, else name only).
+const ING_ZH = new Map();
+const ING_NAME_ZH = new Map();
+for (const r of RECIPES) {
+  for (const i of r.ingredients) {
+    ING_ZH.set(`${i.name}|${i.qty}`, [i.nameZh, i.qtyZh]);
+    if (!ING_NAME_ZH.has(i.name)) ING_NAME_ZH.set(i.name, i.nameZh);
+  }
+}
+function ingShownZh(item) {
+  const m = /^(.*?) \((.*)\)$/.exec(item);
+  const [name, qty] = m ? [m[1], m[2]] : [item, ''];
+  const hit = ING_ZH.get(`${name}|${qty}`);
+  if (hit) return `${hit[0]} ${hit[1]}`;
+  return `${ING_NAME_ZH.get(name) ?? name}${qty ? ` ${qty}` : ''}`;
+}
+/** One "Time left" entry: "4 min 12 s — Label", "30 s (paused) — Label", "done — Label". */
+function timeLeftZh(item) {
+  let m = /^done — (.+)$/.exec(item);
+  if (m) return `${trLabel(m[1])} 已完成`;
+  m = /^(.+?)( \(paused\))? — (.+)$/.exec(item);
+  if (m) return `${trLabel(m[3])} 尚餘 ${trDuration(m[1])}${m[2] ? '（已暫停）' : ''}`;
+  return item;
+}
+
 const RULES = [
+  // Round 2 (before the generic patterns below)
+  [/^Step (\d+) needs: (.+)$/, (m) => `第 ${m[1]} 步需要：${m[2].split(' · ').map(ingShownZh).join('、')}`],
+  [/^No new ingredients for this step\. Say (".*") to view the full list\.$/, (m) => `此步驟沒有新材料。說 ${m[1]} 查看完整材料清單。`],
+  [/^Time left: (.+)$/, (m) => `剩餘時間：${m[1].split('; ').map(timeLeftZh).join('；')}`],
+  [/^No active timers\. Say (".*")\.$/, (m) => `沒有進行中的計時器。說 ${m[1]} 開始計時。`],
+  [/^No active timer to adjust\. Say (".*")$/, (m) => `沒有可調整的計時器。說 ${m[1]}`],
+  [/^Unknown timer change$/, () => '無法辨認計時調整'],
+  [/^(.+) shortened to the 10 s minimum$/, (m) => `「${trLabel(m[1])}」已縮短至最少 10 秒`],
+  [/^(.+) is already at the 10 s minimum$/, (m) => `「${trLabel(m[1])}」已是最少 10 秒，不能再減`],
+  [/^Added (.+?) to (.+)$/, (m) => `已為「${trLabel(m[2])}」加 ${trDuration(m[1])}`],
+  [/^Removed (.+) from Saved$/, (m) => `已從收藏移除${dishName(m[1])}`],
+  [/^Removed (.+?) from (.+)$/, (m) => `已為「${trLabel(m[2])}」減 ${trDuration(m[1])}`],
+  [/^The timer panel opens in cooking mode$/, () => '計時器面板只在烹調模式中開啟'],
+  [/^Timers$/, () => '計時器'],
+  [/^Timers closed$/, () => '已關閉計時器'],
+  [/^Timers already open$/, () => '計時器已打開'],
+  [/^Timers already closed$/, () => '計時器已關閉'],
+  [/^Cancel all (\d+) active timers\?$/, (m) => `要取消全部 ${m[1]} 個進行中的計時器嗎？`],
+  [/^Undone: (.+)$/, (m) => `已復原：${UNDO_LABEL_ZH[m[1]] ?? m[1]}`],
+  [/^Nothing to undo$/, () => '沒有可復原的操作'],
+  [/^Multiple dishes match "(.*)" — pick one or say the full name$/, (m) => `有多道菜式符合「${m[1]}」— 請選擇一項，或說出完整菜名`],
+  [/^Nothing to confirm$/, () => '沒有需要確認的事項'],
+  [/^Nothing to cancel$/, () => '沒有可取消的事項'],
+  [/^There is no option (\d+)$/, (m) => `沒有第 ${m[1]} 個選項`],
+  [/^Unknown option$/, () => '無法辨認選項'],
+  [/^Cancelled — nothing changed$/, () => '已取消 — 沒有任何改動'],
+  [/^Showing (easy|medium|hard) recipes$/, (m) => `顯示${FILTER_ZH[m[1]]}`],
+  [/^(.+?) needs: (.+)$/, (m) => `${dishName(m[1])}需要：${m[2].split(' · ').map(ingShownZh).join('、')}`],
+  // Round 1
   [/^Step (\d+) of (\d+)$/, (m) => `第 ${m[1]} 步／共 ${m[2]} 步`],
   [/^Recipe not found\. (.*)$/, (m) => `找不到食譜。${trMsg(m[1])}`],
   [/^Didn't catch "(.*)"\. (.*)$/s, (m) => `聽不明白「${m[1]}」。${trMsg(m[2])}`],
@@ -260,7 +370,7 @@ const RULES = [
   [/^No recipes match "(.*)"\. Try (".*")$/, (m) => `沒有符合「${m[1]}」的食譜。試說 ${m[2]}`],
   [/^(\d+) recipes? match "(.*)"$/, (m) => `${m[1]} 個食譜符合「${m[2]}」`],
   [/^Unknown filter$/, () => '無法辨認篩選條件'],
-  [/^Already showing (all|quick|saved)$/, (m) => `已在顯示${FILTER_ZH[m[1]]}`],
+  [/^Already showing (all|easy|medium|hard|quick|saved)$/, (m) => `已在顯示${FILTER_ZH[m[1]]}`],
   [/^Showing quick recipes \(15 min or less\)$/, () => '顯示快速食譜（15 分鐘或以內）'],
   [/^Showing saved recipes$/, () => '顯示已收藏食譜'],
   [/^Ingredients already open$/, () => '材料清單已打開'],
@@ -336,8 +446,44 @@ export function speechZh(text, recipe) {
   if (m) return `${zhDish(m[1])}。${m[2]} 分鐘，${m[3]} 人份。說 Start cooking 開始。`;
   m = /^Timer finished for (.+)$/.exec(s);
   if (m) return `計時完成：${zhLabel(m[1])}。`;
+  // Round 2
+  m = /^Undone\. Back to step (\d+)\.$/.exec(s);
+  if (m) return `已復原。回到第 ${m[1]} 步。`;
+  m = /^Undone: (.+)\.$/.exec(s);
+  if (m) return `已復原：${UNDO_LABEL_ZH[m[1]] ?? m[1]}。`;
+  m = /^Step (\d+) needs .+\.$/.exec(s);
+  if (m) {
+    const step = recipe?.steps?.[Number(m[1]) - 1];
+    if (!step) return null;
+    const items = step.ingredients.map((n) => recipe.ingredients.find((i) => i.name === n)).filter(Boolean);
+    return `第 ${m[1]} 步需要：${items.map((i) => `${i.nameZh} ${i.qtyZh}`).join('、')}。`;
+  }
+  if (/^No new ingredients for this step\./.test(s)) return '此步驟沒有新材料。說 Ingredients 查看完整材料清單。';
+  m = /^(.+?) needs .+\.$/.exec(s);
+  if (m && recipe && recipe.name === m[1]) {
+    return `${recipe.nameZh}需要：${recipe.ingredients.map((i) => `${i.nameZh} ${i.qtyZh}`).join('、')}。`;
+  }
+  if (/^No active timers\./.test(s)) return '沒有進行中的計時器。說 Set timer for 5 minutes 開始計時。';
+  m = /^Cancel all (\d+) active timers\?/.exec(s);
+  if (m) return `要取消全部 ${m[1]} 個進行中的計時器嗎？請說 Confirm 確認，或說 No 保留。`;
+  m = /^Did you mean (.+)\?$/.exec(s);
+  if (m) {
+    const names = m[1].split(/, | or /).map(zhDish);
+    return `你是指${names.slice(0, -1).join('、')}還是${names[names.length - 1]}？`;
+  }
+  // timer check: "4 minutes 12 seconds left on <label>[, paused]." / "<label> is finished." (one sentence per timer)
+  const sentences = s.split(/(?<=\.)\s+/);
+  const zh = sentences.map((x) => {
+    let t = /^(.+?) left on (.+?)(, paused)?\.$/.exec(x);
+    if (t && /^\d/.test(t[1])) return `${zhLabel(t[2])}尚餘 ${spokenZh(t[1])}${t[3] ? '，已暫停' : ''}。`;
+    t = /^(.+) is finished\.$/.exec(x);
+    if (t) return `${zhLabel(t[1])}已完成。`;
+    return null;
+  });
+  if (zh.every(Boolean)) return zh.join('');
   return null;
 }
+const spokenZh = (d) => d.replace(/(\d+) hours?/g, '$1 小時').replace(/(\d+) minutes?/g, '$1 分鐘').replace(/(\d+) seconds?/g, '$1 秒').replace(/\s+/g, ' ').trim();
 const zhDish = (en) => BY_NAME.get(String(en).toLowerCase())?.nameZh ?? en;
 function zhLabel(label) {
   const prev = current;
