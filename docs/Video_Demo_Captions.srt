@@ -1,0 +1,274 @@
+1
+00:00:00,500 --> 00:00:04,500
+Hi, we are Group 1. This is the
+Touchless Kitchen Interface.
+
+2
+00:00:04,500 --> 00:00:09,500
+It is a recipe app you control
+with your hand and your voice,
+
+3
+00:00:09,500 --> 00:00:14,500
+so you never touch the screen
+with wet or oily hands.
+
+4
+00:00:15,000 --> 00:00:19,500
+The app has only three levels: Home,
+Recipe Overview, and the cooking page.
+
+5
+00:00:19,500 --> 00:00:23,500
+On Home, eight recipes sit
+in a four-by-two grid.
+
+6
+00:00:23,500 --> 00:00:28,000
+I say "Easy recipes", and only
+the three easy dishes stay.
+
+7
+00:00:28,000 --> 00:00:33,000
+Each badge shows dots and a word,
+so it works without colour.
+
+8
+00:00:33,000 --> 00:00:37,500
+Saved recipes have their own filter,
+and I can also say "Search curry".
+
+9
+00:00:37,500 --> 00:00:42,500
+Now I point at Fried Rice
+and close my hand to grab it.
+
+10
+00:00:44,500 --> 00:00:49,000
+The Overview lists the ingredients
+and every step.
+
+11
+00:00:49,000 --> 00:00:53,000
+I say "Save", then "Start cooking".
+
+12
+00:00:53,000 --> 00:00:58,000
+Cooking mode shows one step at a time,
+in large, left-aligned text.
+
+13
+00:00:58,000 --> 00:01:02,000
+Times like "5 minutes"
+are highlighted.
+
+14
+00:01:02,000 --> 00:01:07,000
+I'm standing back, so I pinch
+and move my hand up. The text grows.
+
+15
+00:01:07,000 --> 00:01:11,000
+Saying "Smaller" brings it back.
+
+16
+00:01:12,500 --> 00:01:17,000
+Our professor asked how users check
+ingredients during a step.
+
+17
+00:01:17,000 --> 00:01:22,000
+I hold my hand on "Ingredients"
+for just over half a second.
+
+18
+00:01:22,000 --> 00:01:27,000
+A drawer opens on the left, and this
+step's items are highlighted.
+
+19
+00:01:27,000 --> 00:01:31,000
+The step itself stays on screen.
+
+20
+00:01:31,000 --> 00:01:36,000
+With my eyes on the pan, I say
+"Read ingredients",
+
+21
+00:01:36,000 --> 00:01:40,500
+and it reads only what
+this step needs.
+
+22
+00:01:41,500 --> 00:01:45,500
+Timers work the same way.
+I say "Set timer for 5 minutes".
+
+23
+00:01:45,500 --> 00:01:50,500
+"Open timers" shows the panel on the right,
+again without hiding the step.
+
+24
+00:01:50,500 --> 00:01:55,500
+Each timer has big buttons: add or
+remove a minute, pause, check, cancel.
+
+25
+00:01:55,500 --> 00:02:00,000
+I grab "+1 min", then "Pause".
+
+26
+00:02:00,000 --> 00:02:05,000
+Without looking, I say "Check timer",
+and it tells me the time left.
+
+27
+00:02:06,000 --> 00:02:11,000
+When a timer ends, it chimes, flashes,
+and says which timer finished.
+
+28
+00:02:11,000 --> 00:02:15,000
+One grab on "Dismiss" clears it.
+
+29
+00:02:16,000 --> 00:02:20,500
+Next, mistakes. Speech and gesture
+recognition are never perfect,
+
+30
+00:02:20,500 --> 00:02:24,500
+so we built three layers
+of recovery.
+
+31
+00:02:24,500 --> 00:02:29,500
+If the app hears something
+like "timmy", it doesn't guess.
+
+32
+00:02:29,500 --> 00:02:34,500
+It shows what it heard, why it failed,
+and three likely commands.
+
+33
+00:02:34,500 --> 00:02:38,500
+I grab number two, "Check timer".
+
+34
+00:02:39,500 --> 00:02:44,500
+If a command is understood but wrong,
+like this accidental swipe,
+
+35
+00:02:44,500 --> 00:02:49,000
+I just say "Undo".
+The previous step comes back,
+
+36
+00:02:49,000 --> 00:02:53,500
+and my timers keep running
+without a jump.
+
+37
+00:02:54,500 --> 00:02:59,500
+Risky commands ask first.
+"Cancel all timers" needs a confirm,
+
+38
+00:02:59,500 --> 00:03:03,500
+and "No" keeps them.
+
+39
+00:03:04,500 --> 00:03:09,500
+On step one, a swipe right never
+throws me out of cooking.
+
+40
+00:03:09,500 --> 00:03:13,500
+Only "Exit" leaves this page.
+
+41
+00:03:14,500 --> 00:03:19,500
+And if I say "Open egg", it asks
+which of three dishes I mean.
+
+42
+00:03:21,000 --> 00:03:25,000
+These choices come from
+the course theories.
+
+43
+00:03:25,000 --> 00:03:30,000
+Every button is at least 56 pixels,
+following Fitts' law.
+
+44
+00:03:30,000 --> 00:03:35,500
+Three levels with eight choices follow
+the depth-versus-breadth guideline
+
+45
+00:03:35,500 --> 00:03:38,500
+and Hick's law.
+
+46
+00:03:38,500 --> 00:03:43,500
+The drawer and timer panel are
+modeless windows, so cooking continues.
+
+47
+00:03:43,500 --> 00:03:48,500
+Undo and clear messages apply
+Shneiderman's rules on errors and reversal.
+
+48
+00:03:48,500 --> 00:03:53,500
+Sounds stay between 260 and 660 hertz
+for older ears,
+
+49
+00:03:53,500 --> 00:03:58,500
+and every sound also has a visual signal
+for users who cannot hear it.
+
+50
+00:03:59,500 --> 00:04:04,000
+Hand and voice cover each other.
+
+51
+00:04:04,000 --> 00:04:09,000
+When the fan is loud,
+I swipe left for the next step.
+
+52
+00:04:09,000 --> 00:04:14,000
+When both hands hold a pan,
+I say "Repeat" to hear it again.
+
+53
+00:04:14,000 --> 00:04:19,000
+A mouse, touch screen or arrow keys
+also work as a backup.
+
+54
+00:04:21,000 --> 00:04:25,500
+On the last step, "Finish"
+shows "Recipe complete",
+
+55
+00:04:25,500 --> 00:04:30,500
+with clear next actions.
+"Exit" takes us back to the Overview.
+
+56
+00:04:30,500 --> 00:04:35,000
+Hand, voice and a safety net
+for mistakes:
+
+57
+00:04:35,000 --> 00:04:40,000
+that is our Touchless Kitchen.
+Thank you for watching.
