@@ -7,7 +7,7 @@ import {
 } from '../js/i18n.js';
 import { RECIPES, getRecipe, searchRecipes, DIFFICULTIES } from '../js/recipes.js';
 import { reduce, initialState, UNDOABLE_ACTIONS } from '../js/state.js';
-import { parseCommand, COMMANDS_BY_SCREEN, suggestForUnrecognised } from '../js/voice_parser.js';
+import { parseCommand, COMMANDS_BY_SCREEN, CLOSURE_COMMANDS, suggestForUnrecognised } from '../js/voice_parser.js';
 
 const CJK = /[㐀-鿿]/;
 const store = (v) => ({ getItem: (k) => (k === LANG_KEY ? v : null) });
@@ -60,7 +60,7 @@ test('English voice commands still match; Chinese typed search works', () => {
 });
 
 test('every cheat-sheet command has a Chinese gloss', () => {
-  for (const cmds of Object.values(COMMANDS_BY_SCREEN)) for (const c of cmds) assert.ok(GLOSS[c], c);
+  for (const cmds of [...Object.values(COMMANDS_BY_SCREEN), CLOSURE_COMMANDS]) for (const c of cmds) assert.ok(GLOSS[c], c);
 });
 
 test('trMsg translates every feedback message produced by a broad reducer sweep', () => {

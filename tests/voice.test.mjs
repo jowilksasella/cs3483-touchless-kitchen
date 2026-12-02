@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  parseCommand, parseDuration, COMMANDS_BY_SCREEN, normaliseTranscript, matchRecipe, recipeCandidates, suggestForUnrecognised,
+  parseCommand, parseDuration, COMMANDS_BY_SCREEN, CLOSURE_COMMANDS, normaliseTranscript, matchRecipe, recipeCandidates, suggestForUnrecognised,
 } from '../js/voice_parser.js';
 import { initialState, reduce } from '../js/state.js';
 import { SOUND_SPECS, FREQ_MIN, FREQ_MAX } from '../js/audio_feedback.js';
@@ -204,6 +204,17 @@ test('COMMANDS_BY_SCREEN cheat sheet: every label parses to a real action on its
       const a = parseCommand(label, { screen });
       assert.notEqual(a.type, 'UNRECOGNISED', `${screen}: "${label}"`);
     }
+  }
+  // #V4-2: Focus shows exactly one row of 4–5 cues; Closure has its own short list
+  assert.ok(COMMANDS_BY_SCREEN.focus.length >= 4 && COMMANDS_BY_SCREEN.focus.length <= 5);
+  const expect = { Exit: 'EXIT_FOCUS', 'Go back': 'PREV_STEP', Repeat: 'TTS_REPEAT', Undo: 'UNDO' };
+  assert.deepEqual([...CLOSURE_COMMANDS], Object.keys(expect));
+  for (const label of CLOSURE_COMMANDS) {
+    assert.equal(parseCommand(label, { screen: 'focus', completed: true }).type, expect[label], `closure: "${label}"`);
+  }
+  // commands dropped from the Focus cue row are still recognised
+  for (const said of ['Go back', 'Ingredients', 'Check timer', 'Exit', 'Set timer for 5 minutes', 'Mute', 'Unmute']) {
+    assert.notEqual(parseCommand(said, { screen: 'focus' }).type, 'UNRECOGNISED', said);
   }
 });
 

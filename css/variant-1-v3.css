@@ -68,6 +68,12 @@ body.variant-1 .cursor-ring-bg { fill: rgba(255, 253, 249, .6); }
 .v1-say-label { font-weight: 700; color: var(--accent); letter-spacing: .05em; font-size: 13px; }
 .v1-say-cmd { padding: 3px 10px; border-radius: 12px; background: var(--fill); color: var(--ink); }
 .v1-say-gesture { margin-left: auto; color: var(--sub); }
+/* Focus / Closure (#V4-2 B1): exactly one row of cues, never wrapping; the gesture hint is
+   the first thing to go when space runs out (it is repeated in the side legend). */
+.v1-say--focus, .v1-say--closure { flex-wrap: nowrap; white-space: nowrap; overflow: hidden; }
+.v1-say--focus > *, .v1-say--closure > * { flex: none; }
+.v1-say--focus .v1-say-gesture { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.v1-say--focus.is-tight .v1-say-gesture { display: none; }
 
 .v1-confirm {
   position: relative;
@@ -215,6 +221,13 @@ body.variant-1 .cursor-ring-bg { fill: rgba(255, 253, 249, .6); }
 .v1-tz-clock { font-weight: 800; }
 .v1-tz-count { font-size: .8em; padding: 1px 7px; border-radius: 10px; background: var(--fill); color: var(--ink); }
 .v1-timer-zone.is-done .v1-tz-count { background: #FFFDF9; color: var(--accent); }
+/* Closure: passive countdown badge (not a button) */
+.v1-tz-badge {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 16px;
+  border: 2px dashed var(--line); border-radius: 24px; color: var(--sub); font-variant-numeric: tabular-nums;
+}
+.v1-tz-badge .ico { width: 20px; height: 20px; }
+.v1-tz-badge.is-done { border-color: var(--accent); color: var(--accent); }
 .v1-progress { font-size: calc(var(--v1-fs) * 1.15); color: var(--sub); white-space: nowrap; font-weight: 600; }
 
 .v1-stage { position: relative; flex: 1; min-height: 0; display: flex; justify-content: center; gap: 14px; }
@@ -230,9 +243,11 @@ body.variant-1 .cursor-ring-bg { fill: rgba(255, 253, 249, .6); }
 .v1-stage.has-drawer .v1-step-card, .v1-stage.has-timers .v1-step-card { width: auto; flex: 1; }
 .v1-step-label { flex: none; font-size: calc(var(--v1-fs) * 1.05); font-weight: 800; color: var(--accent); letter-spacing: .08em; }
 .v1-step-body { flex: 1; min-height: 0; display: flex; flex-direction: column; padding-right: 6px; }
-.v1-step-text {
+.v1 .v1-step-text {
   width: 100%;
-  margin: auto 0; /* centred when short, top-anchored (never clipped) when it scrolls */
+  /* .v1 p { margin: 0 } used to win here (#V4-2 B2): short text now sits vertically balanced in
+     the card, long text is top-anchored (auto margins collapse to 0 when it scrolls); always left-aligned */
+  margin: auto 0;
   text-align: left;
   font-size: calc(var(--v1-step) * var(--font-scale, 1));
   font-weight: 700;
@@ -240,6 +255,12 @@ body.variant-1 .cursor-ring-bg { fill: rgba(255, 253, 249, .6); }
   color: var(--ink);
   overflow-wrap: anywhere;
   hyphens: auto;
+}
+/* durations / quantities inside the step sentence (#V4-2 B3): colour + weight + soft underline, no box */
+.v1-em {
+  font-weight: 700; color: var(--accent); white-space: nowrap;
+  text-decoration: underline; text-decoration-color: rgba(200, 75, 29, .38);
+  text-decoration-thickness: .09em; text-underline-offset: .16em;
 }
 .v1-step-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .v1-step-ings { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--sub); }
@@ -311,7 +332,10 @@ body.variant-1 .cursor-ring-bg { fill: rgba(255, 253, 249, .6); }
 .v1-controls .btn { min-height: 60px; }
 .v1-prev { justify-self: start; min-width: 150px; }
 .v1-next { justify-self: end; min-width: 180px; font-size: calc(var(--v1-fs) * 1.15) !important; }
-.v1-read { min-width: 160px; }
+.v1-tts-group { display: flex; align-items: center; gap: 8px; }
+.v1-read { min-width: 150px; }
+.v1-tts-toggle { min-width: 120px; padding: 0 16px; color: var(--sub); }
+.v1-tts-toggle.is-active { color: var(--accent); border-color: var(--accent); }
 .v1-font-group { display: flex; align-items: center; gap: 8px; }
 .v1-font { min-width: 72px; font-weight: 700; }
 .v1-font-pct { min-width: 3.2em; text-align: center; color: var(--sub); font-variant-numeric: tabular-nums; font-size: 15px; }

@@ -32,11 +32,13 @@ const SCREEN = { HOME: 'home', OVERVIEW: 'overview', FOCUS: 'focus' };
 export const COMMANDS_BY_SCREEN = Object.freeze({
   home: Object.freeze(['Open fried rice', 'Search egg', 'Easy recipes', 'Saved recipes', 'Show all', 'Bigger']),
   overview: Object.freeze(['Start cooking', 'Save', 'Read ingredients', 'Back', 'Undo']),
-  focus: Object.freeze([
-    'Next step', 'Go back', 'Repeat', 'Ingredients', 'Read ingredients', 'Set timer for 5 minutes',
-    'Check timer', 'Undo', 'Exit',
-  ]),
+  // Focus shows ONE row of the 5 most useful cues (#V4-2 "keep the cooking step page cleaner");
+  // every other command is still recognised and listed in the [D] console.
+  focus: Object.freeze(['Next step', 'Repeat', 'Read ingredients', 'Set timer for 5 min', 'Undo']),
 });
+
+/** Closure ("Recipe complete") cues: only what makes sense once every step is done. */
+export const CLOSURE_COMMANDS = Object.freeze(['Exit', 'Go back', 'Repeat', 'Undo']);
 
 const DEFAULT_HINT = Object.freeze({
   home: 'Try "Open fried rice" or "Search curry"',

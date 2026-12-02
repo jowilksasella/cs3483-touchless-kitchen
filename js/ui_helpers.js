@@ -4,7 +4,7 @@
 // interface"). Everything here returns strings so views can build markup with
 // template literals; nothing touches the store.
 
-import { COMMANDS_BY_SCREEN } from './voice_parser.js';
+import { COMMANDS_BY_SCREEN, CLOSURE_COMMANDS } from './voice_parser.js';
 import { RECIPES, getRecipe } from './recipes.js';
 import { FONT_LEVELS, formatDuration } from './state.js';
 import { t, gloss, trLabel, trDuration, isZh } from './i18n.js';
@@ -52,6 +52,8 @@ const P = {
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.5M4 12h.5M4 18h.5"/>',
   speaker: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/>',
+  mute: '<path d="M4 9h4l5-4v14l-5-4H4z"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="1.5"/>',
   repeat: '<path d="M4 12a8 8 0 0 1 14-5.3L20 8M20 4v4h-4M20 12a8 8 0 0 1-14 5.3L4 16M4 20v-4h4"/>',
   pause: '<path d="M8 5v14M16 5v14"/>',
   play: '<path d="M7 4l13 8-13 8z"/>',
@@ -85,6 +87,6 @@ export function sayCmd(cmd, { quote = false } = {}) {
 export const baseHelpers = Object.freeze({
   esc, formatClock, gestureAttrs, icon,
   formatDuration: (ms) => trDuration(formatDuration(ms)),
-  COMMANDS_BY_SCREEN, RECIPES, getRecipe, FONT_LEVELS,
+  COMMANDS_BY_SCREEN, CLOSURE_COMMANDS, RECIPES, getRecipe, FONT_LEVELS,
   t, sayCmd, trLabel, isZh,
 });

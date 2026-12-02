@@ -14,7 +14,8 @@ import { t, gloss } from './i18n.js';
 const EXTRA_VOICE = {
   home: ['Search curry', 'Open tomato and egg', 'Medium recipes', 'Hard recipes', 'Open egg', 'Undo', 'Banana phone'],
   overview: ['Save this recipe', 'Start the recipe', 'Go home', 'Wrong command'],
-  focus: ['Set a timer for 10 seconds', 'Add 1 minute', 'Minus 1 minute', 'How much time left', 'Open timers', 'Close timers',
+  focus: ['Go back', 'Ingredients', 'Check timer', 'Exit', 'Set timer for 5 minutes', 'Mute', 'Unmute', 'Stop',
+    'Set a timer for 10 seconds', 'Add 1 minute', 'Minus 1 minute', 'How much time left', 'Open timers', 'Close timers',
     'Cancel all timers', 'What ingredients for this step', 'Show ingredients', 'Close ingredients', 'Cancel that', 'Read slower', 'Banana phone', 'Timmy'],
 };
 /** Extra chips while a recovery bar waits for an answer (ADR 28 voice rules). */

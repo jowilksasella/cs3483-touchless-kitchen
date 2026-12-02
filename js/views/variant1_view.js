@@ -25,6 +25,26 @@ import {
 import { createTimerPager } from './timer_pager.js';
 
 const SCREEN_LABEL = { home: 'Home', overview: 'Recipe overview', focus: 'Cooking focus mode' };
+
+// Durations ("5 minutes", "30 seconds", 5 分鐘) and quantities ("1 tbsp", "3 cm", "180 °C", 2 碗)
+// inside a step sentence get a quiet terracotta emphasis (#V4-2 B3). Number + unit only.
+const EMPHASIS_RE = new RegExp(
+  '\\d+(?:[.,]\\d+)?(?:\\s*(?:-|–|to)\\s*\\d+)?\\s?(?:more\\s)?(?:'
+  + '°\\s?C\\b|(?:minutes?|mins?|seconds?|secs?|hours?|hrs?|tbsp|tsp|tablespoons?|teaspoons?|cups?|bowls?'
+  + '|cloves?|eggs?|balls?|slices?|pieces?|grams?|kg|g|ml|cm|mm)\\b'
+  + '|分鐘|秒|小時|湯匙|茶匙|碗|杯|公斤|克|毫升|厘米|球|隻|個|片|瓣)', 'gi');
+
+/** Escaped step text with durations / quantities wrapped in <b class="v1-em"> (no raw HTML ever passes through). */
+export function emphasiseStep(text, esc) {
+  const s = String(text ?? '');
+  let out = '';
+  let last = 0;
+  for (const m of s.matchAll(EMPHASIS_RE)) {
+    out += esc(s.slice(last, m.index)) + `<b class="v1-em">${esc(m[0])}</b>`;
+    last = m.index + m[0].length;
+  }
+  return out + esc(s.slice(last));
+}
 const PILLS = [
   { filter: 'all', label: 'All' },
   { filter: 'easy', label: 'Easy', dots: 1 },
@@ -43,16 +63,16 @@ export function createView({ root, dispatch, helpers }) {
 
   // ---------------------------------------------------------------- bottom bar (cheat sheet / confirm + Undo / recovery)
 
-  function cheatSheet(screen, gestureHint) {
-    const cmds = COMMANDS_BY_SCREEN[screen] ?? [];
-    return `<div class="v1-say" aria-label="${esc(tr('Voice commands'))}">
+  function cheatSheet(screen, gestureHint, list) {
+    const cmds = list ?? COMMANDS_BY_SCREEN[screen] ?? [];
+    return `<div class="v1-say v1-say--${screen}" aria-label="${esc(tr('Voice commands'))}">
       <span class="v1-say-label">${icon('mic')}${esc(tr('Say'))}</span>
       ${cmds.map((c) => `<span class="v1-say-cmd">${sayCmd(c, { quote: true })}</span>`).join('')}
       ${gestureHint ? `<span class="v1-say-gesture">${icon('hand')}${esc(tr(gestureHint))}</span>` : ''}
     </div>`;
   }
 
-  function bottomBar(vm, screen, gestureHint) {
+  function bottomBar(vm, screen, gestureHint, list) {
     let inner;
     let mode = 'say';
     if (vm.recovery) {
@@ -62,7 +82,7 @@ export function createView({ root, dispatch, helpers }) {
       mode = 'confirm';
       inner = `<div class="v1-confirm">${feedbackLine(vm, { cls: 'v1-fb' })}${undoButton(vm, { cls: 'v1-undo' })}${countdownBar(vm)}</div>`;
     } else {
-      inner = cheatSheet(screen, gestureHint);
+      inner = cheatSheet(screen, gestureHint, list);
     }
     return `<div class="v1-bottom is-${mode}" data-bar="${mode}">${inner}</div>`;
   }
@@ -199,14 +219,20 @@ export function createView({ root, dispatch, helpers }) {
 
   function timerZone(vm) {
     const ts = vm.activeTimers;
+    if (vm.completed) {
+      // Closure (#V4-2 B5): no Timers toggle (the panel cannot open here); only a passive
+      // countdown badge while a timer is still running, so the cook does not forget it.
+      const live = ts.find((t) => !t.done) ?? ts[0];
+      if (!live) return '';
+      return `<span class="v1-tz-badge${live.done ? ' is-done' : ''}" role="status" aria-label="${esc(tr('Timer running'))}">${icon(live.done ? 'bell' : 'timer')}<span class="v1-tz-clock" data-timer-clock="${esc(live.id)}">${esc(live.done ? tr('Done!') : formatClock(live.remainingMs))}</span>${ts.length > 1 ? `<span class="v1-tz-count">×${ts.length}</span>` : ''}</span>`;
+    }
     const open = vm.timersOpen;
     const first = ts[0];
     const anyDone = ts.some((t) => t.done);
     const clock = first ? `<span class="v1-tz-clock" data-timer-clock="${esc(first.id)}">${esc(first.done ? tr('Done!') : formatClock(first.remainingMs))}</span>` : '';
     const count = ts.length > 1 ? `<span class="v1-tz-count">×${ts.length}</span>` : '';
-    // Closure: the panel cannot open (state.js guard) → disabled-not-hidden; selecting it explains why.
     return `<button class="btn v1-timer-zone${open ? ' is-active' : ''}${anyDone ? ' is-done' : ''}"${g('TOGGLE_TIMER_PANEL')}
-      aria-expanded="${open}" aria-label="${esc(tr('Timers'))}"${vm.completed ? ' aria-disabled="true"' : ''}>${icon(open ? 'close' : anyDone ? 'bell' : 'timer')}<span>${esc(tr('Timers'))}</span>${clock}${count}</button>`;
+      aria-expanded="${open}" aria-label="${esc(tr('Timers'))}">${icon(open ? 'close' : anyDone ? 'bell' : 'timer')}<span>${esc(tr('Timers'))}</span>${clock}${count}</button>`;
   }
 
   function focusTopBar(state, vm) {
@@ -262,12 +288,19 @@ export function createView({ root, dispatch, helpers }) {
     </aside>`;
   }
 
-  function ttsButton(vm) {
+  // [Repeat] + ONE compact speech toggle (#V4-2 B4): [Mute] · [Unmute] while muted · [Stop] while reading.
+  function ttsButtons(vm) {
     const st = vm.tts.status;
-    if (st === 'speaking') return `<button class="btn v1-read"${g('TTS_REPEAT')}>${icon('repeat')}${esc(tr('Repeat'))}</button>`;
-    if (st === 'paused') return `<button class="btn v1-read"${g('TTS_RESUME')}>${icon('play')}${esc(tr('Resume'))}</button>`;
-    if (st === 'muted') return `<button class="btn v1-read"${g('TTS_MUTE_TOGGLE')}>${icon('speaker')}${esc(tr('Unmute'))}</button>`;
-    return `<button class="btn v1-read"${g('TTS_PLAY')}>${icon('speaker')}${esc(tr('Read step'))}</button>`;
+    const muted = st === 'muted';
+    const main = st === 'paused'
+      ? `<button class="btn v1-read"${g('TTS_RESUME')}>${icon('play')}${esc(tr('Resume'))}</button>`
+      : `<button class="btn v1-read"${g('TTS_REPEAT')}${muted ? ' aria-disabled="true"' : ''}>${icon('repeat')}${esc(tr('Repeat'))}</button>`;
+    const toggle = st === 'speaking'
+      ? `<button class="btn v1-tts-toggle"${g('TTS_STOP')} aria-label="${esc(tr('Stop reading'))}">${icon('stop')}${esc(tr('Stop'))}</button>`
+      : muted
+        ? `<button class="btn v1-tts-toggle is-active"${g('TTS_MUTE_TOGGLE')} aria-pressed="true" aria-label="${esc(tr('Turn reading back on'))}">${icon('mute')}${esc(tr('Unmute'))}</button>`
+        : `<button class="btn v1-tts-toggle"${g('TTS_MUTE_TOGGLE')} aria-pressed="false" aria-label="${esc(tr('Mute reading'))}">${icon('speaker')}${esc(tr('Mute'))}</button>`;
+    return `<div class="v1-tts-group" role="group" aria-label="${esc(tr('Read step'))}">${main}${toggle}</div>`;
   }
 
   function focus(state, vm) {
@@ -291,7 +324,7 @@ export function createView({ root, dispatch, helpers }) {
         ${drawer(state, vm)}
         <article class="v1-step-card" style="--font-scale:${vm.fontScale}">
           <div class="v1-step-label">${esc(tr('STEP {n}', { n: vm.stepNumber }))}</div>
-          <div class="v1-step-body step-scroll" tabindex="0"><p class="v1-step-text">${esc(step.text)}</p></div>
+          <div class="v1-step-body step-scroll" tabindex="0"><p class="v1-step-text">${emphasiseStep(step.text, esc)}</p></div>
           <span class="step-more">${esc(tr('More below'))} ${icon('right')}</span>
           <footer class="v1-step-foot">
             ${tags ? `<div class="v1-step-ings"><span class="v1-foot-label">${esc(tr('Ingredients for this step:'))}</span>${tags}</div>` : '<div></div>'}
@@ -303,7 +336,7 @@ export function createView({ root, dispatch, helpers }) {
       ${dots(vm)}
       <nav class="v1-controls" aria-label="${esc(tr('Step controls'))}">
         <button class="btn v1-prev"${g('PREV_STEP')}${vm.canPrev ? '' : ' aria-disabled="true"'}>${icon('left')}${esc(tr('Prev'))}</button>
-        ${ttsButton(vm)}
+        ${ttsButtons(vm)}
         <div class="v1-font-group" role="group" aria-label="${esc(tr('Text size'))}">
           <button class="btn v1-font"${g('FONT_DOWN')}${state.fontLevel <= 0 ? ' aria-disabled="true"' : ''} aria-label="${esc(tr('Smaller text'))}">A−</button>
           <span class="v1-font-pct">${pct}%</span>
@@ -331,7 +364,7 @@ export function createView({ root, dispatch, helpers }) {
         </article>
       </div>
       ${dots(vm)}
-      ${bottomBar(vm, 'focus', 'Say “Exit” for the overview')}
+      ${bottomBar(vm, 'closure', null, helpers.CLOSURE_COMMANDS)}
     </section>`;
   }
 
@@ -345,6 +378,16 @@ export function createView({ root, dispatch, helpers }) {
       vm.app?.mic, recoveryKey(vm),
     ]);
   }
+
+  // One-row Focus cue bar: drop the gesture hint (also in the side legend) when the cues need the room.
+  function fitSay() {
+    const say = root.querySelector('.v1-say--focus');
+    if (!say) return;
+    say.classList.remove('is-tight');
+    const gest = say.querySelector('.v1-say-gesture');
+    if (gest && (say.scrollWidth > say.clientWidth + 1 || gest.scrollWidth > gest.clientWidth + 1)) say.classList.add('is-tight');
+  }
+  window.addEventListener('resize', fitSay);
 
   function onSubmit(e) {
     const form = e.target.closest('[data-search-form]');
@@ -370,7 +413,7 @@ export function createView({ root, dispatch, helpers }) {
         q?.focus();
         q?.setSelectionRange?.(q.value.length, q.value.length);
       }
-      if (vm.screen === 'focus') { pager.fit(); stepScroll.update(); }
+      if (vm.screen === 'focus') { pager.fit(); stepScroll.update(); fitSay(); }
     } else {
       patchTimers(root, vm);
     }
@@ -380,6 +423,7 @@ export function createView({ root, dispatch, helpers }) {
     stepScroll.destroy();
     pager.destroy();
     root.removeEventListener('submit', onSubmit);
+    window.removeEventListener('resize', fitSay);
     root.classList.remove('v1');
     root.innerHTML = '';
   }
