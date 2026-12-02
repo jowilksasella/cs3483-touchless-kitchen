@@ -9,7 +9,7 @@
 | **Tutorial session** | **[TODO: Select Tutorial Session — Monday 15:00 or Monday 21:30]** |
 | **Lecturer** | Prof. Raymond Wong |
 | **Submission** | Canvas "Project Final Report", due 5 Dec 2026 23:59 HKT |
-| **Prototype version** | Git tag `V4` (locked single app "Warm Classic Drawer"); this draft is released with tag `V5` |
+| **Prototype version** | Git tag `V4` (locked single app "Warm Classic Drawer") plus tag `V6` (real dish photographs with an SVG fallback); this draft was released with tag `V5` and updated with tag `V6` |
 
 > **TODO for the group (must fix before submission).** The Canvas announcement "Submission of project design report" asks every group to "indicate your tutorial session (Monday 15:00 or Monday 21:30) and include the names of all group members". The session is not recorded anywhere in our files. Hint only: the Canvas export in `03_Assignments` lists the tutorial submissions as "Tutorial 2–7 (15:00-15:50, Monday)", which suggests Monday 15:00 — **confirm before ticking**.
 
@@ -43,7 +43,7 @@ The lecture classifies users as novice or first-time users, knowledgeable interm
 |---|---|---|
 | **Novice or first-time users** (p.33) | Small vocabulary of familiar terms; restricted set of actions; informative feedback and constructive, specific error messages; tutorials. | A "Say" row on every screen lists only 4–6 commands for that screen (`js/voice_parser.js:37`, `js/voice_parser.js:41`); unrecognised speech produces a specific message plus 2–3 executable suggestions (`js/voice_parser.js:437`); guided walkthroughs exist in the demo panel. |
 | **Knowledgeable intermittent users** (p.34) | Recognition rather than recall; orderly structure; meaningful messages; consistent sequence of actions. | Commands are always visible (recognition); a fixed 3-level structure; the same bottom bar shows feedback in the same place on every screen; the same command works by hand, voice or mouse. |
-| **Expert frequent users** (p.35) | Rapid response; brief, non-distracting feedback; actions with few selections. | One-utterance commands with parameters ("Set timer for 5 minutes", "Add 1 minute"); swipes to change step; a one-grab "Start 5 min timer" chip on steps that have a time (`js/views/variant1_view.js:316`); feedback is a single line that disappears after 5 s (`js/app.js:30`). |
+| **Expert frequent users** (p.35) | Rapid response; brief, non-distracting feedback; actions with few selections. | One-utterance commands with parameters ("Set timer for 5 minutes", "Add 1 minute"); swipes to change step; a one-grab "Start 5 min timer" chip on steps that have a time (`js/views/variant1_view.js:340`); feedback is a single line that disappears after 5 s (`js/app.js:30`). |
 
 ### 1.4 Perceptual, cognitive and physical diversity (Human_Factor.pdf pp.23–56)
 
@@ -97,7 +97,7 @@ An earlier description used "swipe right" for two different meanings in the cook
 | Focus, step 1 | next step | stays on step 1 with the hint "Already at step 1 — say "Exit" to return to overview" (`js/state.js:229`) | only Exit |
 | Closure | — | back to the last step | Exit / "Back to overview" |
 
-The Prev button on step 1 is shown disabled but not hidden (`js/views/variant1_view.js:338`) so the layout does not jump (Guidelines.pdf p.22).
+The Prev button on step 1 is shown disabled but not hidden (`js/views/variant1_view.js:362`) so the layout does not jump (Guidelines.pdf p.22).
 
 ### 2.3 Modeless sub-states inside Focus
 
@@ -109,16 +109,16 @@ All four input channels drive the same reducer actions, so each transition has t
 
 | Transition | Hand gesture | Voice (examples) | Mouse / touch | Keyboard (presenter) |
 |---|---|---|---|---|
-| Home → Overview | point at a card and dwell 0.9 s or grab (`js/views/variant1_view.js:143`) | "Open fried rice"; "Open egg" → pick one (`js/voice_parser.js:300`) | click card | — |
-| Home filter / Saved | grab a pill (`js/views/variant1_view.js:136`) | "Easy recipes" (`js/voice_parser.js:276`), "Saved recipes" (`js/voice_parser.js:271`) | click pill | — |
-| Home search | — | "Search curry" (`js/voice_parser.js:281`) | type in the search box (`js/views/variant1_view.js:159`) | typing |
+| Home → Overview | point at a card and dwell 0.9 s or grab (`js/views/variant1_view.js:167`) | "Open fried rice"; "Open egg" → pick one (`js/voice_parser.js:300`) | click card | — |
+| Home filter / Saved | grab a pill (`js/views/variant1_view.js:160`) | "Easy recipes" (`js/voice_parser.js:276`), "Saved recipes" (`js/voice_parser.js:271`) | click pill | — |
+| Home search | — | "Search curry" (`js/voice_parser.js:281`) | type in the search box (`js/views/variant1_view.js:183`) | typing |
 | Overview → Home | swipe right | "Back", "Go home" (`js/voice_parser.js:513`) | Back button | ← (`js/demo_controls.js:232`) |
 | Overview → Focus | grab "Start cooking" | "Start cooking" (`js/voice_parser.js:310`) | click | — |
-| Focus: next step | swipe left, grab Next (`js/views/variant1_view.js:345`) | "Next step" (`js/voice_parser.js:338`) | click Next | → (`js/demo_controls.js:231`) |
+| Focus: next step | swipe left, grab Next (`js/views/variant1_view.js:369`) | "Next step" (`js/voice_parser.js:338`) | click Next | → (`js/demo_controls.js:231`) |
 | Focus: previous step | swipe right, grab Prev | "Go back", "Previous step" (`js/voice_parser.js:339`) | click Prev | ← |
-| Focus → Overview | grab Exit only (`js/views/variant1_view.js:243`) | "Exit" (`js/voice_parser.js:320`) | click Exit | — |
+| Focus → Overview | grab Exit only (`js/views/variant1_view.js:267`) | "Exit" (`js/voice_parser.js:320`) | click Exit | — |
 | Focus: text size | pinch and move up/down (`js/app.js:279`); grab A−/A+ | "Bigger", "Smaller" (`js/voice_parser.js:251`, `js/voice_parser.js:253`) | click A−/A+ | — |
-| Ingredients drawer | dwell 0.6 s on Ingredients (`js/views/variant1_view.js:244`) or grab | "Ingredients", "Close ingredients" (`js/voice_parser.js:335`) | click | — |
+| Ingredients drawer | dwell 0.6 s on Ingredients (`js/views/variant1_view.js:268`) or grab | "Ingredients", "Close ingredients" (`js/voice_parser.js:335`) | click | — |
 | Timers panel | grab Timers | "Open timers" (`js/voice_parser.js:420`) | click | — |
 | Last step → Closure | grab Finish | "Next step" | click | → |
 | Recovery option | dwell or grab an option | "first", "second", a label, "Confirm", "No" (`js/voice_parser.js:385`, `js/voice_parser.js:381`) | click | — |
@@ -130,25 +130,27 @@ Presenter keys `D` (developer panel) and `C` (clean recording mode) are in `js/d
 
 ## 3. Presentation of the layout of the important interface screens and their associated features in the form of screenshots
 
-All screenshots are from tag `V4`, 1280×800, English UI, taken in headless Chrome with the camera and microphone off (`?camera=0&voice=0`), so the picture-in-picture area shows "Camera preview" and the status bar shows "Camera: off". Inputs were simulated hand grabs/dwells and typed voice transcripts. Real webcam and microphone behaviour must still be checked by a person (see the checklist in `HANDOFF.md`).
+Screenshots are from tag `V4`, except Figures 1, 2, 3 and 11, which were re-captured at tag `V6` to show the real dish photographs. All are 1280×800, English UI, taken in headless Chrome with the camera and microphone off (`?camera=0&voice=0`), so the picture-in-picture area shows "Camera preview" and the status bar shows "Camera: off". Inputs were simulated hand grabs/dwells and typed voice transcripts. Real webcam and microphone behaviour must still be checked by a person (see the checklist in `HANDOFF.md`).
 
 ### 3.1 Home (Level 1)
 
 ![Home](../screenshots/v4/01_home.png)
-*Figure 1 — Home. Title, search box with the spoken alternative ("or say Search curry"), Mic button, five filter pills, count "8 of 8", eight recipe cards in a 4×2 grid (name, minutes, difficulty dots + word), "Say" row with six commands and the gesture hint "Point at a card, hold or grab", status bar (Camera / Mic / Heard / Voice).*
+*Figure 1 — Home. Title, search box with the spoken alternative ("or say Search curry"), Mic button, five filter pills, count "8 of 8", eight recipe cards in a 4×2 grid (dish photograph, name, minutes, difficulty dots + word), "Say" row with six commands and the gesture hint "Point at a card, hold or grab", status bar (Camera / Mic / Heard / Voice).*
 
 ![Home filtered to Easy](../screenshots/v4/02_home_filter_easy.png)
 *Figure 2 — Home after "Easy recipes": three cards remain; the active pill is filled dark ink (state shown by fill + `aria-pressed`, not colour alone).*
 
+**Dish photography (tag `V6`).** Earlier builds showed flat SVG drawings of each dish. Every recipe now has a real photograph, `assets/dishes/<recipe id>.jpg` (960×600 JPEG, relative path, `js/recipes.js:71`), shown on the Home cards and in the Overview panel by one renderer (`js/views/variant1_view.js:32`). The photo fills the existing rounded frame and is cropped, never stretched (`object-fit: cover`, `css/variant-1-v3.css:165`); its `alt` text is the dish name in the current UI language. If a photo cannot load, a JavaScript error listener (`js/views/variant1_view.js:49`) swaps in the recipe's inline SVG drawing (`js/views/variant1_view.js:44`), so a card never shows a broken image. A unit test checks that every recipe has a photo file named after its id and still has its SVG (`tests/state.test.mjs:34`).
+
 ### 3.2 Recipe Overview (Level 2)
 
 ![Overview](../screenshots/v4/03_overview.png)
-*Figure 3 — Overview. Two balanced columns: ingredients with quantities (dotted leaders) and "Read all ingredients"; the numbered list of all steps; Back, Save and the primary "Start cooking" button.*
+*Figure 3 — Overview. Two balanced columns: the dish photograph above the ingredients with quantities (dotted leaders) and "Read all ingredients"; the numbered list of all steps; Back, Save and the primary "Start cooking" button.*
 
 ### 3.3 Focus (Level 3), text size and Closure
 
 ![Focus](../screenshots/v4/04_focus_clean.png)
-*Figure 4 — Focus, step 3 of 8. Top bar: Exit · Ingredients · progress "Step 3 of 8" · Timers. One step card with left-aligned text; the duration "5 minutes" is emphasised (bold, terracotta, underlined; `js/views/variant1_view.js:43`); "Ingredients for this step" tags; a one-grab "Start 5 min timer" chip; step dots; controls Prev · Repeat · Mute · A− 100 % A+ · Next; one-row "Say" cues.*
+*Figure 4 — Focus, step 3 of 8. Top bar: Exit · Ingredients · progress "Step 3 of 8" · Timers. One step card with left-aligned text; the duration "5 minutes" is emphasised (bold, terracotta, underlined; `js/views/variant1_view.js:67`); "Ingredients for this step" tags; a one-grab "Start 5 min timer" chip; step dots; controls Prev · Repeat · Mute · A− 100 % A+ · Next; one-row "Say" cues.*
 
 ![Font zoom](../screenshots/v4/05_focus_font_zoom.png)
 *Figure 5 — Text zoomed for reading at a distance (five levels, 85–160 %, `js/state.js:14`). At the limit, A+ is shown disabled-not-hidden.*
@@ -164,8 +166,8 @@ All screenshots are from tag `V4`, 1280×800, English UI, taken in headless Chro
 Three levels of ingredient detail are available without leaving the step:
 
 1. **Always on the card (zero actions).** The step card footer lists "Ingredients for this step" with quantities (e.g. "Cooked rice 2 bowls").
-2. **Full list on demand (one action, modeless).** The Ingredients button sits permanently in the top bar. Holding the hand cursor on it for **0.6 s** (shorter than the normal 0.9 s, because it is a frequent, harmless action; `js/views/variant1_view.js:244`, default at `js/pointer.js:122`), grabbing it, or saying "Ingredients" opens a drawer from the left. The drawer highlights the items this step needs (`js/views/variant1_view.js:265`) and the step stays readable beside it. "Close" or "Close ingredients" hides it again.
-3. **Eyes-free (voice/TTS).** "Read ingredients" — a button in the drawer (`js/views/variant1_view.js:271`) or the spoken command (`js/voice_parser.js:424`) — reads only this step's ingredients with quantities (`js/state.js:467`). On the Overview the same command reads the whole list (`js/views/variant1_view.js:209`).
+2. **Full list on demand (one action, modeless).** The Ingredients button sits permanently in the top bar. Holding the hand cursor on it for **0.6 s** (shorter than the normal 0.9 s, because it is a frequent, harmless action; `js/views/variant1_view.js:268`, default at `js/pointer.js:122`), grabbing it, or saying "Ingredients" opens a drawer from the left. The drawer highlights the items this step needs (`js/views/variant1_view.js:289`) and the step stays readable beside it. "Close" or "Close ingredients" hides it again.
+3. **Eyes-free (voice/TTS).** "Read ingredients" — a button in the drawer (`js/views/variant1_view.js:295`) or the spoken command (`js/voice_parser.js:424`) — reads only this step's ingredients with quantities (`js/state.js:467`). On the Overview the same command reads the whole list (`js/views/variant1_view.js:233`).
 
 The lecture's QuickTime case study warns that hiding controls in a drawer is a problem when "users may prefer some of the controls … to be always available" (Introduction to Multimodal Interface Design.pdf p.19). We therefore keep the drawer's *trigger* always visible and keep this step's ingredients on the card itself.
 
@@ -176,14 +178,14 @@ The lecture's QuickTime case study warns that hiding controls in a drawer is a p
 
 | Timer task | Hand | Voice | Feedback |
 |---|---|---|---|
-| Start | grab "Start 5 min timer" on the step card (`js/views/variant1_view.js:316`) or New 1/3/5 min (`js/views/recovery_ui.js:131`) | "Set timer for 5 minutes" (`js/voice_parser.js:354`); "Set timer" alone uses the step's suggested time | earcon + "✓ …" line + Undo |
+| Start | grab "Start 5 min timer" on the step card (`js/views/variant1_view.js:340`) or New 1/3/5 min (`js/views/recovery_ui.js:131`) | "Set timer for 5 minutes" (`js/voice_parser.js:354`); "Set timer" alone uses the step's suggested time | earcon + "✓ …" line + Undo |
 | Add / remove time | +1 min / −1 min on the row (`js/views/recovery_ui.js:116`, `js/views/recovery_ui.js:117`) | "Add 1 minute" / "Take off 1 minute" (`js/voice_parser.js:408`, `js/voice_parser.js:414`) | never below 10 s (`js/state.js:418`, `js/state.js:20`) |
 | Pause / resume | Pause ⇄ Resume (`js/views/recovery_ui.js:118`) | "Pause timer" / "Resume timer" (`js/voice_parser.js:323`, `js/voice_parser.js:324`) | row turns dashed + "Paused" |
 | Check without looking | Check on one row (speaks that timer only, `js/views/recovery_ui.js:119`) | "Check timer" / "How much time is left" (`js/voice_parser.js:418`) | spoken "4 minutes 50 seconds left on …" (`js/state.js:448`) |
-| Cancel one / all | Cancel (`js/views/recovery_ui.js:120`); "Cancel all timers" appears only with ≥ 2 live timers (`js/views/variant1_view.js:283`) | "Cancel all timers" (`js/voice_parser.js:402`) → confirm when ≥ 2 active | confirm box with Confirm cancel / Keep timers (`js/state.js:395`, `js/state.js:396`) |
+| Cancel one / all | Cancel (`js/views/recovery_ui.js:120`); "Cancel all timers" appears only with ≥ 2 live timers (`js/views/variant1_view.js:307`) | "Cancel all timers" (`js/voice_parser.js:402`) → confirm when ≥ 2 active | confirm box with Confirm cancel / Keep timers (`js/state.js:395`, `js/state.js:396`) |
 | Timer finishes | row flashes; Dismiss (`js/views/recovery_ui.js:115`) | — | two-tone earcon + spoken "Timer finished for …" (`js/state.js:338`, `js/state.js:339`) |
 
-Timers keep running on every screen (a periodic tick, `js/app.js:427`), and the list never needs scrolling: it pages with ‹ 1 / 2 › when more timers exist than fit (`js/views/timer_pager.js:42`; "a hand cursor cannot scroll", `js/views/variant1_view.js:282`).
+Timers keep running on every screen (a periodic tick, `js/app.js:427`), and the list never needs scrolling: it pages with ‹ 1 / 2 › when more timers exist than fit (`js/views/timer_pager.js:42`; "a hand cursor cannot scroll", `js/views/variant1_view.js:306`).
 
 ### 3.6 Recovery from unrecognised and incorrectly interpreted commands (Prof. Wong comment 2)
 
@@ -222,7 +224,7 @@ Prof. Wong asked how users recover *beyond* audio-visual confirmation. The lectu
 | 1 | **Aim for consistency** (p.31) — similar command sequences, consistent terminology and layout | The same command name on buttons, cheat sheet and voice ("Next", "Repeat", "Undo"); one bottom bar for all feedback; the Swipe-Right contract (§2.2); same top-bar layout on every Focus step. |
 | 2 | **Cater to universal usability** (p.32) — recognise the needs of novice, intermittent and expert users | Three input channels; text zoom; TTS; visual twins for sounds; §1.3 table. |
 | 3 | **Offer informative feedback** (p.36) — modest feedback for minor actions, substantial for major ones | Minor: a 60 ms "nav" tone and a one-line ✓ message; major: spoken step text, a timer alarm with speech and flashing; recovery box for failures. |
-| 4 | **Design dialogs to yield closure** (p.37) — beginning, middle, end | Home → Overview → Focus steps "Step n of 8" with dots → "Recipe complete" closure screen (`js/views/variant1_view.js:351`, `js/state.js:212`). |
+| 4 | **Design dialogs to yield closure** (p.37) — beginning, middle, end | Home → Overview → Focus steps "Step n of 8" with dots → "Recipe complete" closure screen (`js/views/variant1_view.js:375`, `js/state.js:212`). |
 | 5 | **Offer error prevention and simple error handling** (p.38) — prevent serious errors; constructive, specific recovery instructions | Exit is the only way out of Focus; confirmation for "Cancel all timers"; disambiguation for "open egg"; "Did you mean…?" options instead of a generic error. |
 | 6 | **Permit easy reversal of actions** (p.40) — errors can be undone; encourage exploration | One-level Undo for 28 action types, by voice, hand or mouse (§3.6). |
 | 7 | **Allow users to be in control** (p.41) — avoid surprising system actions | The app never guesses an ambiguous command; swipe right on step 1 does not leave Focus; TTS can be stopped or muted at any time. |
@@ -248,11 +250,11 @@ The lecture lists five measurable goals. We state them as **proposed acceptance 
 * **Stimulus intensity** (p.41): the duration in a step ("5 minutes") is the only bold, coloured, underlined phrase, because it is the information users act on.
 * **Size for hierarchy** (p.42): step text is the largest text on the Focus screen; labels such as "STEP 3" are small capitals above it.
 * **Colour blindness** (p.29): see §1.4 — dots + word badges, dashed borders, filled vs outlined pills.
-* **Eye movement** (p.44): "Centered text is very difficult to read, since we need to consciously adjust our gaze to find the actual starting position of the next line." Our design-report wireframe A3 centred the two-line step text (`05_Project_Design_Report/figures/draw_wireframes_v2.py` line 175, `ha="center"`). V4 left-aligns multi-line step text (`css/variant-1-v3.css:251`) and balances the space above and below it.
+* **Eye movement** (p.44): "Centered text is very difficult to read, since we need to consciously adjust our gaze to find the actual starting position of the next line." Our design-report wireframe A3 centred the two-line step text (`05_Project_Design_Report/figures/draw_wireframes_v2.py` line 175, `ha="center"`). V4 left-aligns multi-line step text (`css/variant-1-v3.css:253`) and balances the space above and below it.
 
 ### 4.4 Memory: recognition over recall (Human_Factor.pdf pp.49–52; Guidelines.pdf p.2)
 
-"We recognize things much better than being able to recall things" (Human_Factor.pdf p.52), and menus "emphasize recognition over recall" (Guidelines.pdf p.2). Voice interfaces normally depend on recall, so we print the voice commands that are valid on the current screen in the "Say" row and list possible commands in every recovery box. Recipe cards use pictures as well as names ("better at remembering images than words", p.52).
+"We recognize things much better than being able to recall things" (Human_Factor.pdf p.52), and menus "emphasize recognition over recall" (Guidelines.pdf p.2). Voice interfaces normally depend on recall, so we print the voice commands that are valid on the current screen in the "Say" row and list possible commands in every recovery box. Recipe cards and the Overview use a real photograph of each dish as well as its name ("better at remembering images than words", p.52), so a cook can pick a dish by what it looks like before reading the label.
 
 ### 4.5 Accommodating disabilities and elderly users (Human_Factor.pdf pp.54–56)
 
@@ -287,7 +289,7 @@ Hick's law (p.11, *t = k log2(N + 1)*) says choice time grows with the number of
 
 ### 4.11 Interface stability: disable, do not remove (Guidelines.pdf p.22)
 
-"Disable a menu item rather than remove it to provide more stability in the interface." Prev on step 1, A+ at 160 %, A− at 85 %, Repeat while muted and Undo when there is nothing to undo stay in place with `aria-disabled="true"` and a dashed border (`css/base.css:155`, `js/views/variant1_view.js:338`, `js/views/recovery_ui.js:43`). They still respond with an explanation, so a hand cursor that lands on them is not ignored silently.
+"Disable a menu item rather than remove it to provide more stability in the interface." Prev on step 1, A+ at 160 %, A− at 85 %, Repeat while muted and Undo when there is nothing to undo stay in place with `aria-disabled="true"` and a dashed border (`css/base.css:155`, `js/views/variant1_view.js:362`, `js/views/recovery_ui.js:43`). They still respond with an explanation, so a hand cursor that lands on them is not ignored silently.
 
 ### 4.12 Progress indicators and feedback for controls (Guidelines.pdf pp.44, 71)
 
@@ -305,6 +307,7 @@ The lecture compares data gloves (accurate, but uncomfortable, hard to fit diffe
 | Round 1 (tags `V1`, `V2`, `V2.1`) | Working prototype of Design A, then three structural variants; real-webcam feedback fixed in `V2.1` (single mirror, pinch-and-move zoom, palm cursor, pre-close grab) | Gestures made robust; voice grammar and TTS working. |
 | Round 2 (tag `V3`) | Three warm-palette options: Warm Classic Drawer, Warm Difficulty Workbench, Warm Kitchen Dock; difficulty, ingredients, timers, recovery + Undo | Teammates voted for **Warm Classic Drawer**. |
 | Locked (tag `V4`) | Single app; cleaner Focus page (one-row cues, left-aligned balanced text, duration emphasis, Repeat + Mute) | Final design described in this report. |
+| Dish photos (tag `V6`) | Real dish photographs replace the flat SVG drawings on Home and Overview; the SVG stays as an automatic fallback | Dishes are recognisable at a glance from across the kitchen; no broken image if a file is missing. |
 
 ---
 
@@ -358,7 +361,7 @@ Output modalities: SpeechSynthesis reads steps, ingredients, timer status and qu
 ### 5.4 Three-layer recovery (summary)
 
 1. **Unrecognised → suggest.** Never guess; show Heard "…" + reason + 2–3 context-aware commands (`js/voice_parser.js:437`), selectable by any modality.
-2. **Misinterpreted → undo.** Every state-changing command can be undone by one word or one grab; the 5-second Undo button names what will be undone (`js/views/variant1_view.js:83`).
+2. **Misinterpreted → undo.** Every state-changing command can be undone by one word or one grab; the 5-second Undo button names what will be undone (`js/views/variant1_view.js:107`).
 3. **High-risk → confirm.** Cancelling two or more timers asks first; "No" changes nothing ("Cancelled — nothing changed", `js/state.js:648`).
 
 ### 5.5 Cross-modality fallback and synergy
@@ -377,7 +380,7 @@ Modalities also work together within one task: a swipe to the next step stops th
 
 ### 5.6 Verification status (honest limits)
 
-* **Verified (V4, Windows, 2026-12-02):** `node --test` 77/77 pass; automated browser audit 47/47 checks in English and Chinese at 1280×800 and 1920×1080; walkthroughs ①–⑤ pass; 0 console errors. These checks used **simulated** hand events and **typed** voice transcripts in headless Chrome.
+* **Verified (V4, Windows, 2026-12-02):** `node --test` 77/77 pass; automated browser audit 47/47 checks in English and Chinese at 1280×800 and 1920×1080; walkthroughs ①–⑤ pass; 0 console errors. **Re-verified at V6 (dish photos):** `node --test` 79/79; the same 47/47 audit and walkthroughs ①–⑤ in all four language × size runs; all 8 Home photos and the Overview photo load at 960×600 with 0 broken images; the SVG fallback appears when a photo request is blocked. These checks used **simulated** hand events and **typed** voice transcripts in headless Chrome.
 * **Not yet verified with real hardware on V4:** live webcam gestures (thresholds above are defaults tuned on synthetic keypoints plus the Round-1 webcam feedback), live microphone recognition in a noisy kitchen, audible TTS and earcon volume, Chinese TTS voices.
 
 ---
@@ -407,7 +410,7 @@ Modalities also work together within one task: a swipe to the next step stops th
 
 ---
 
-## Appendix A — Code traceability (tag `V4`)
+## Appendix A — Code traceability (tag `V4`; line numbers re-checked at tag `V6`)
 
 Each row was checked by `tools/verify_docs.py`: the file exists, the line exists, and the line contains the quoted text.
 
@@ -517,22 +520,22 @@ Each row was checked by `tools/verify_docs.py`: the file exists, the line exists
 | `js/demo_controls.js:232` | `case 'ArrowLeft': sim('swipe-right')` | ← key |
 | `js/views/variant1_view.js:5` | `5 filter pills (All / Easy / Medium / Hard / Saved)` | filters |
 | `js/views/variant1_view.js:6` | `colour-blind safe` | badges |
-| `js/views/variant1_view.js:43` | `<b class="v1-em">` | duration emphasis |
-| `js/views/variant1_view.js:83` | `undoButton(vm, { cls: 'v1-undo' })` | Undo bar |
-| `js/views/variant1_view.js:136` | `g('SET_FILTER', { filter: p.filter })` | filter pill |
-| `js/views/variant1_view.js:143` | `g('OPEN_RECIPE', { id: r.id })` | recipe card |
-| `js/views/variant1_view.js:159` | `data-search-form` | search box |
-| `js/views/variant1_view.js:209` | `readIngredientsButton({ cls: 'v1-read-all', all: true })` | Read all ingredients |
-| `js/views/variant1_view.js:243` | `g('EXIT_FOCUS')` | Exit |
-| `js/views/variant1_view.js:244` | `g('TOGGLE_INGREDIENTS', null, { dwell: 600 })` | 0.6 s dwell |
-| `js/views/variant1_view.js:265` | `here.has(i.name) ? 'is-now'` | highlight step items |
-| `js/views/variant1_view.js:271` | `readIngredientsButton({ cls: 'v1-read-step' })` | Read ingredients |
-| `js/views/variant1_view.js:282` | `a hand cursor cannot scroll` | paging |
-| `js/views/variant1_view.js:283` | `live >= 2 ?` | Cancel all shown |
-| `js/views/variant1_view.js:316` | `g('TIMER_ADD', { durationMs: step.timerSec * 1000, label })` | step timer chip |
-| `js/views/variant1_view.js:338` | `vm.canPrev ? '' : ' aria-disabled` | disabled Prev |
-| `js/views/variant1_view.js:345` | `g('NEXT_STEP')` | Next |
-| `js/views/variant1_view.js:351` | `function closure` | closure screen |
+| `js/views/variant1_view.js:67` | `<b class="v1-em">` | duration emphasis |
+| `js/views/variant1_view.js:107` | `undoButton(vm, { cls: 'v1-undo' })` | Undo bar |
+| `js/views/variant1_view.js:160` | `g('SET_FILTER', { filter: p.filter })` | filter pill |
+| `js/views/variant1_view.js:167` | `g('OPEN_RECIPE', { id: r.id })` | recipe card |
+| `js/views/variant1_view.js:183` | `data-search-form` | search box |
+| `js/views/variant1_view.js:233` | `readIngredientsButton({ cls: 'v1-read-all', all: true })` | Read all ingredients |
+| `js/views/variant1_view.js:267` | `g('EXIT_FOCUS')` | Exit |
+| `js/views/variant1_view.js:268` | `g('TOGGLE_INGREDIENTS', null, { dwell: 600 })` | 0.6 s dwell |
+| `js/views/variant1_view.js:289` | `here.has(i.name) ? 'is-now'` | highlight step items |
+| `js/views/variant1_view.js:295` | `readIngredientsButton({ cls: 'v1-read-step' })` | Read ingredients |
+| `js/views/variant1_view.js:306` | `a hand cursor cannot scroll` | paging |
+| `js/views/variant1_view.js:307` | `live >= 2 ?` | Cancel all shown |
+| `js/views/variant1_view.js:340` | `g('TIMER_ADD', { durationMs: step.timerSec * 1000, label })` | step timer chip |
+| `js/views/variant1_view.js:362` | `vm.canPrev ? '' : ' aria-disabled` | disabled Prev |
+| `js/views/variant1_view.js:369` | `g('NEXT_STEP')` | Next |
+| `js/views/variant1_view.js:375` | `function closure` | closure screen |
 | `js/views/recovery_ui.js:43` | `${g('UNDO')}` | Undo disabled-not-hidden |
 | `js/views/recovery_ui.js:55` | `export function countdownBar` | countdown bar |
 | `js/views/recovery_ui.js:73` | `Heard “{h}”` | Heard "…" |
@@ -549,10 +552,16 @@ Each row was checked by `tools/verify_docs.py`: the file exists, the line exists
 | `js/recipes.js:16` | `dots: '●●●'` | Hard badge |
 | `css/variant-1-v3.css:10` | `--ink: #1F1A17` | ink colour |
 | `css/variant-1-v3.css:18` | `--paper: #FAF6F0` | paper colour |
-| `css/variant-1-v3.css:251` | `text-align: left` | left-aligned step text |
+| `css/variant-1-v3.css:253` | `text-align: left` | left-aligned step text |
 | `css/base.css:19` | `--target-min: 56px` | 56 px targets |
 | `css/base.css:155` | `[data-gesture][aria-disabled="true"]` | disabled-not-hidden |
 | `css/base.css:157` | `border-style: dashed` | dashed disabled border |
+| `js/recipes.js:71` | `photo: 'assets/dishes/fried-rice.jpg'` | dish photo path |
+| `js/views/variant1_view.js:32` | `export function dishPhoto(recipe, esc)` | photo renderer |
+| `js/views/variant1_view.js:49` | `img.addEventListener('error', fallback, { once: true })` | photo error listener |
+| `js/views/variant1_view.js:44` | `img.insertAdjacentHTML('afterend', r.svg)` | SVG fallback |
+| `css/variant-1-v3.css:165` | `object-fit: cover` | photo crop, no distortion |
+| `tests/state.test.mjs:34` | `#V6 every recipe has a real dish photo` | photo test |
 
 ## Appendix B — CS3483 sources actually used (text extracted on Windows, page = PDF page)
 
