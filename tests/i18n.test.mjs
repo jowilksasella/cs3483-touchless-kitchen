@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  detectLang, setLang, t, trMsg, speechZh, localizeRecipe, trLabel, gloss, GLOSS, LANG_KEY,
+  detectLang, setLang, getLang, t, trMsg, speechZh, localizeRecipe, trLabel, gloss, GLOSS, LANG_KEY, DEFAULT_LANG,
   trUndoLabel, trOption, RECOVERY_REASON_TEXT,
 } from '../js/i18n.js';
 import { RECIPES, getRecipe, searchRecipes, DIFFICULTIES } from '../js/recipes.js';
@@ -12,12 +12,16 @@ import { parseCommand, COMMANDS_BY_SCREEN, suggestForUnrecognised } from '../js/
 const CJK = /[㐀-鿿]/;
 const store = (v) => ({ getItem: (k) => (k === LANG_KEY ? v : null) });
 
-test('detectLang: ?lang wins, then storage, default zh; throwing storage is safe', () => {
-  assert.equal(detectLang('', null), 'zh');
+test('detectLang: ?lang wins, then storage, default en (V4); throwing storage is safe', () => {
+  assert.equal(DEFAULT_LANG, 'en');
+  assert.equal(detectLang('', null), 'en');
+  assert.equal(detectLang('?lang=zh', store('en')), 'zh');
   assert.equal(detectLang('?lang=en', store('zh')), 'en');
-  assert.equal(detectLang('?variant=2', store('en')), 'en');
-  assert.equal(detectLang('?lang=xx', store('fr')), 'zh');
-  assert.equal(detectLang('', { getItem() { throw new Error('denied'); } }), 'zh');
+  assert.equal(detectLang('?variant=2', store('zh')), 'zh'); // legacy param ignored, saved choice wins
+  assert.equal(detectLang('?lang=xx', store('fr')), 'en');
+  assert.equal(detectLang('', { getItem() { throw new Error('denied'); } }), 'en');
+  assert.equal(setLang('fr'), 'en');
+  assert.equal(getLang(), 'en');
 });
 
 test('t(): zh lookup with params, English fallback, en mode unchanged', () => {
@@ -143,6 +147,7 @@ test('Round 2: every new feedback, speech, undo label, recovery option and sugge
     { type: 'TIMER_ADJUST', deltaMs: 60000, at: 1000 }, { type: 'TIMER_ADJUST', id: 't1', deltaMs: -60000, at: 1000 },
     { type: 'TIMER_ADJUST', id: 't2', deltaMs: -600000, at: 2000 }, { type: 'TIMER_ADJUST', id: 't2', deltaMs: -60000, at: 2000 },
     { type: 'TIMER_ADJUST', deltaMs: 'x' }, { type: 'TIMER_PAUSE', id: 't2', at: 3000 }, { type: 'TIMER_CHECK', at: 4000 },
+    { type: 'TIMER_CHECK', timerId: 't2', at: 4000 }, { type: 'TIMER_CHECK', timerId: 'zz', at: 4000 },
     { type: 'OPEN_TIMER_PANEL' }, { type: 'OPEN_TIMER_PANEL' }, { type: 'CLOSE_TIMER_PANEL' }, { type: 'CLOSE_TIMER_PANEL' },
     { type: 'TOGGLE_TIMER_PANEL' }, { type: 'TIMER_RESUME', at: 4500 }, { type: 'TIMER_CANCEL_ALL', at: 5000 }, { type: 'DISMISS_RECOVERY' },
     { type: 'TIMER_CANCEL_ALL', at: 5000 }, { type: 'CONFIRM_RECOVERY', at: 6000 }, { type: 'UNDO', at: 7000 },
@@ -152,6 +157,7 @@ test('Round 2: every new feedback, speech, undo label, recovery option and sugge
     { type: 'GO_HOME' }, { type: 'UNDO' }, { type: 'BACK' }, { type: 'SEARCH', query: 'egg' }, { type: 'UNDO' },
     { type: 'OPEN_RECIPE', id: 'pancakes' }, { type: 'START_COOKING' }, { type: 'NEXT_STEP' }, { type: 'NEXT_STEP' },
     { type: 'READ_INGREDIENTS' }, { type: 'UNRECOGNISED', transcript: 'blorp' }, { type: 'CONFIRM_RECOVERY', index: 1 },
+    ...Array.from({ length: 8 }, () => ({ type: 'NEXT_STEP' })), { type: 'OPEN_TIMER_PANEL' }, { type: 'TOGGLE_TIMER_PANEL' },
   ];
   let s = initialState();
   const seen = new Set();
@@ -187,6 +193,7 @@ test('Round 2: every new feedback, speech, undo label, recovery option and sugge
   assert.equal(trMsg('Corn Soup needs: Sweetcorn (1 can (400 g)) · Eggs (2)'), '粟米湯需要：粟米粒 1 罐（400 克）、雞蛋 2 隻');
   assert.equal(trMsg('Undone: Exit cooking'), '已復原：離開烹調模式');
   assert.equal(trMsg('Removed Curry from Saved'), '已從收藏移除咖哩雞');
+  assert.equal(trMsg('Timer not found'), '找不到這個計時器');
   assert.equal(speechZh('4 minutes 12 seconds left on Fried Rice · Step 3.', null), '蛋炒飯 · 第 3 步尚餘 4 分鐘 12 秒。');
   assert.equal(speechZh('Did you mean Tomato & Egg, Fried Rice or Pancakes?', null), '你是指番茄炒蛋、蛋炒飯還是班戟？');
   assert.equal(speechZh('Step 3 needs Cooked rice, 2 bowls.', getRecipe('fried-rice')), '第 3 步需要：熟飯 2 碗。');

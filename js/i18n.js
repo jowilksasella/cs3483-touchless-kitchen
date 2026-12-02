@@ -1,7 +1,7 @@
 // Touchless Kitchen Interface — i18n (Traditional Chinese 繁體書面語 + English).
 //
 // PURE module (no DOM at import time; Node-testable):
-//   - lang: ?lang=zh|en  →  localStorage 'touchlessKitchen.lang'  →  default 'zh'
+//   - lang: ?lang=zh|en  →  localStorage 'touchlessKitchen.lang'  →  default 'en' (V4)
 //   - t(english, params): UI strings are keyed by their English text, so a
 //     missing translation silently falls back to English.
 //   - trMsg(message): translates state.js / voice_parser.js feedback messages
@@ -15,11 +15,11 @@ import { RECIPES } from './recipes.js';
 
 export const LANGS = Object.freeze(['zh', 'en']);
 export const LANG_KEY = 'touchlessKitchen.lang';
-export const DEFAULT_LANG = 'zh';
+export const DEFAULT_LANG = 'en';
 
 let current = DEFAULT_LANG;
 
-/** ?lang= wins, then saved choice, then zh. `storage` may be null or throw. */
+/** ?lang= wins, then saved choice, then English (DEFAULT_LANG). `storage` may be null or throw. */
 export function detectLang(search = '', storage = null) {
   try {
     const q = new URLSearchParams(search).get('lang');
@@ -44,58 +44,46 @@ export const ZH = {
   'Voice commands': '語音指令', 'Say': '說', 'Recipes': '食譜', 'Back': '返回', 'Save': '收藏', 'Saved': '已收藏',
   'Ingredients': '材料', 'Steps': '步驟', 'Start cooking': '開始烹調', 'Exit': '離開', 'Close': '關閉',
   'Prev': '上一步', 'Next': '下一步', 'Finish': '完成', 'Repeat': '重讀', 'Resume': '繼續', 'Pause': '暫停',
-  'Unmute': '取消靜音', 'Read step': '朗讀步驟', 'Read aloud': '朗讀', 'Read': '朗讀', 'Pause reading': '暫停朗讀',
-  'Dismiss': '關閉', 'Done!': '完成！', 'Done': '完成', 'DONE': '完成', 'Text size': '字體大小',
+  'Unmute': '取消靜音', 'Read step': '朗讀步驟', 'Read aloud': '朗讀', 'Read': '朗讀',
+  'Dismiss': '關閉', 'Done!': '完成！', 'Done': '完成', 'Text size': '字體大小',
   'Smaller text': '縮小字體', 'Bigger text': '放大字體', 'Last step': '回到最後一步', 'Back to overview': '返回概覽',
-  'All recipes': '全部食譜', 'Show all': '顯示全部', 'Clear search': '清除搜尋', 'Search recipes': '搜尋食譜',
+  'Show all': '顯示全部', 'Clear search': '清除搜尋', 'Search recipes': '搜尋食譜',
   'More below': '下方還有', 'Step {n}': '第 {n} 步', 'STEP {n}': '第 {n} 步', 'Step {n} of {total}': '第 {n} 步／共 {total} 步',
   'of {total}': '共 {total} 步', '{n} of {total}': '{n} / {total}', 'All {n} steps done': '已完成全部 {n} 個步驟',
   '{m} min': '{m} 分鐘', '{s} servings': '{s} 人份', '({n} steps)': '（共 {n} 步）', '{n} steps': '{n} 個步驟',
   '{n} ingredients': '{n} 種材料', 'Saved ({n})': '收藏（{n}）', 'Microphone: {s}': '麥克風：{s}',
   'Listening': '聆聽中', 'No mic': '沒有麥克風', 'Mic off': '麥克風關閉', 'Mic': '麥克風',
-  'Say {cmd}': '說 {cmd}', '{d} timer': '{d}計時', 'Start {d} timer': '開始 {d}計時', 'Start {d}': '開始 {d}',
-  'Start timer': '開始計時', 'Step timer running': '步驟計時中', '{d} step {n}': '{d} · 第 {n} 步', '+{n} more': '另有 {n} 個',
-  'Go to step {n}': '前往第 {n} 步', 'Next step': '下一步', 'Previous step': '上一步', 'Finish recipe': '完成食譜',
+  '{d} timer': '{d}計時', 'Start {d} timer': '開始 {d}計時', 'Start {d}': '開始 {d}',
+  'Step timer running': '步驟計時中',
+  'Next step': '下一步', 'Previous step': '上一步',
   'Exit cooking mode to the overview': '離開烹調模式，返回概覽', 'Close ingredients': '關閉材料',
   // V1
   'matching “{q}”': '符合「{q}」', 'quick (15 min or less)': '快速（15 分鐘或以內）', 'saved': '已收藏',
   'No recipes {what}.': '沒有食譜（{what}）。', 'Say “Show all” or try “Search curry”.': '說 “Show all”，或試說 “Search curry”。',
-  'Search a dish …   or say “Search curry”': '搜尋菜式…　或說 “Search curry”', 'Showing {a} of {b} · {what}': '顯示 {a} / {b} 個 · {what}',
+  'Search a dish …   or say “Search curry”': '搜尋菜式…　或說 “Search curry”',
   'Point at a card, hold or grab': '指向食譜卡，停留或握拳', 'Swipe right = back': '向右揮手 = 返回',
   'Highlighted = needed for this step': '已標示 = 此步驟需要', 'Ingredients for this step:': '此步驟材料：',
   'Swipe left = next · right = back': '向左揮手 = 下一步 · 向右 = 返回',
   'Enjoy your {name}! All {n} steps done.': '請享用{name}！已完成全部 {n} 個步驟。', 'Say “Exit” for the overview': '說 “Exit” 返回概覽',
-  // V2
-  'Tonight': '今晚推介', 'Featured': '精選', 'Speak any command below': '說出下列任何一個指令', 'Voice needs Chrome': '語音需使用 Chrome',
-  'Use gestures or the mouse': '請改用手勢或滑鼠', 'Mic blocked': '麥克風被封鎖', 'Allow the microphone in Chrome': '請在 Chrome 允許使用麥克風',
-  'Mic unavailable': '麥克風無法使用', 'Select to try again': '選擇以重試', 'Select to start listening': '選擇以開始聆聽', 'Nothing yet': '暫未聽到',
-  'No recipes matching “{q}”.': '沒有符合「{q}」的食譜。', 'No recipes saved yet.': '尚未收藏任何食譜。', 'No recipes in this filter.': '此篩選下沒有食譜。',
-  'Select “All” or say “Show all”. Saved recipes appear here after you say “Save” on a recipe.': '選擇「全部」或說 “Show all”。在食譜頁說 “Save” 後，收藏的食譜會在此顯示。',
-  'Touchless Kitchen · Recipe journal': '免觸控廚房 · 食譜誌', 'What shall we cook today?': '今天煮甚麼好？', 'Filter recipes': '篩選食譜',
-  'All': '全部', 'Quick ≤ 15 min': '快速 ≤ 15 分鐘', 'Search dishes…': '搜尋菜式…', 'Voice': '語音', 'Last heard': '最近聽到', 'Try saying': '試說',
-  'Recipe journal': '食譜誌', 'ready': '已備妥', 'not ready': '未備妥', 'Prep checklist': '備料清單', '{a} / {b} ready': '已備 {a} / {b}',
-  'The method': '做法', 'Method preview': '做法預覽', '+ {n} more — one at a time in cooking mode': '＋另有 {n} 步 — 烹調模式中逐步顯示',
-  'No timing on this step': '此步驟無需計時', 'Needed for this step': '此步驟需要', 'This step': '此步驟',
-  'No ingredients — technique only': '無需材料 — 純技巧步驟', 'Bon appétit — your {name} is ready.': '請慢用 — 你的{name}已經完成。',
-  'Plate it while it is hot. Say “Exit” for the overview or “Go back” to see the last step again.': '趁熱上碟。說 “Exit” 返回概覽，或說 “Go back” 再看最後一步。',
-  // V3
-  'Standard': '標準', 'Large': '大字', 'Senior XL': '長者特大', 'Text': '字體', 'Grab': '握拳', 'Text size presets': '字體大小預設',
-  'No recipes match “{q}”.': '沒有符合「{q}」的食譜。', 'No recipes here.': '這裡沒有食譜。', 'Select “All recipes” or say “Show all”.': '選擇「全部食譜」或說 “Show all”。',
-  'Clear “{q}”': '清除「{q}」', 'Voice muted': '語音已靜音', 'Voice on': '語音開啟', 'Point + hold 0.9 s': '指向並停留 0.9 秒', 'select': '選擇',
+  // shared labels (first added for the Round-1 variants)
+  'No recipes saved yet.': '尚未收藏任何食譜。',
+  'Filter recipes': '篩選食譜',
+  'All': '全部', 'Voice': '語音',
+  'ready': '已備妥',
+  'Text': '字體', 'Grab': '握拳',
+  'Voice muted': '語音已靜音', 'Voice on': '語音開啟', 'select': '選擇',
   'Close hand': '握拳', 'select now': '立即選擇', 'Swipe right': '向右揮手', 'back': '返回', 'Swipe left': '向左揮手', 'next': '下一步',
-  'Pinch + move': '捏合並移動', 'text size': '字體大小', '+ {n} more steps — shown one at a time when cooking': '＋另有 {n} 步 — 烹調時逐步顯示',
-  'Now': '現在', 'No timer': '無計時', 'this step': '此步驟', 'Uses': '使用', 'Enjoy your {name}. All {n} steps are done.': '請享用{name}。全部 {n} 個步驟已完成。',
-  // app chrome: chips, toast sources, switcher, legend
+  'text size': '字體大小',
+  'No timer': '無計時', 'this step': '此步驟',
+  // app chrome: chips, toast sources, language toggle, legend
   'Camera: starting…': '鏡頭：啟動中…', 'Camera: show your hand': '鏡頭：請舉起手', 'Camera: hand detected': '鏡頭：已偵測到手',
   'Camera: not found': '鏡頭：找不到', 'Camera: blocked': '鏡頭：已被封鎖', 'Camera: hand model failed': '鏡頭：手部模型載入失敗', 'Camera: off': '鏡頭：關閉',
   'Mic: off (click to start)': '麥克風：關閉（點擊啟動）', 'Mic: listening': '麥克風：聆聽中', 'Mic: unavailable': '麥克風：無法使用',
   'Mic: blocked': '麥克風：已被封鎖', 'Mic: needs Chrome': '麥克風：需使用 Chrome', 'Mic: click or press a key to start': '麥克風：點擊或按任意鍵啟動',
   'Voice: on': '朗讀：開啟', 'Voice: reading': '朗讀：朗讀中', 'Voice: paused': '朗讀：已暫停', 'Voice: muted': '朗讀：已靜音',
   'Heard: “{h}”': '聽到：「{h}」', 'Heard: —': '聽到：—', '[D] dev · [C] clean': '[D] 開發 · [C] 簡潔',
-  'Gesture': '手勢', 'Simulated': '模擬', 'Touch': '觸控', 'System': '系統', 'Design': '設計', 'Language': '語言',
-  'Previous design': '上一個設計', 'Next design': '下一個設計', 'Touchless Kitchen': '免觸控廚房', 'Input status': '輸入狀態',
-  'Swiss Kitchen Minimal': '瑞士廚房極簡', 'Culinary Editorial Flow': '烹飪雜誌流', 'High-Contrast Accessibility Studio': '高對比無障礙工作室',
-  'Swiss Minimal': '瑞士極簡', 'Editorial Flow': '雜誌流', 'Accessibility Studio': '無障礙工作室',
+  'Gesture': '手勢', 'Simulated': '模擬', 'Touch': '觸控', 'System': '系統', 'Language': '語言',
+  'Touchless Kitchen': '免觸控廚房', 'Input status': '輸入狀態',
   'Hands-free controls': '免觸控操作', 'Camera preview': '鏡頭預覽',
   '<b>Point</b> to move the orange cursor': '<b>指向</b>：移動橙色游標',
   '<b>Hold still 0.9 s</b> to select <span>(0.6 s for Ingredients)</span>': '<b>停留 0.9 秒</b>：選擇 <span>（材料按鈕 0.6 秒）</span>',
@@ -147,9 +135,9 @@ export const ZH = {
   'Done — a closed loop: speak → see the countdown → hear and see the alert.': '完成 — 閉環回饋：說出指令 → 看到倒數 → 聽到並看到提示。',
   // Round 2: difficulty, timers, ingredients read-out, error recovery
   'Easy': '簡單', 'Medium': '中等', 'Hard': '困難', 'Difficulty': '難度', 'Easy recipes': '簡單食譜', 'Medium recipes': '中等食譜',
-  'Hard recipes': '困難食譜', '{d} · {m} min': '{d} · {m} 分鐘', '{a}–{b} min': '{a}–{b} 分鐘',
-  'Timers': '計時器', 'Manage timers': '管理計時器', 'No active timers': '沒有進行中的計時器', 'Check timer': '報時',
-  '+1 min': '+1 分鐘', '−1 min': '−1 分鐘', 'Add 1 minute': '加 1 分鐘', 'Remove 1 minute': '減 1 分鐘',
+  'Hard recipes': '困難食譜',
+  'Timers': '計時器', 'No active timers': '沒有進行中的計時器', 'Check timer': '報時',
+  '+1 min': '+1 分鐘', '−1 min': '−1 分鐘', 'Add 1 minute': '加 1 分鐘',
   'Cancel all timers': '取消全部計時器', 'Time left': '剩餘時間', 'Paused': '已暫停', 'Running': '計時中',
   'Read ingredients': '朗讀本步材料', 'Read all ingredients': '朗讀全部材料', 'Ingredients for this step': '此步驟材料',
   'Undo': '復原', 'Undo: {label}': '復原：{label}', 'Did you mean…?': '你是不是想說…？', 'Heard “{h}”': '聽到「{h}」',
@@ -159,16 +147,9 @@ export const ZH = {
   'Say an option, “first”, “second”…, or “No”': '說出選項、“first”、“second”…，或說 “No”',
   // Round 2 UI (#R2-2): new Variant 1, shared recovery / timer primitives, dev console
   'Warm Classic Drawer': '暖色經典抽屜', 'Classic Drawer': '經典抽屜', 'New timer': '新增計時',
-  // Round 2 UI (#R2-3): Variant 2 "Warm Difficulty Workbench", Variant 3 "Warm Kitchen Dock", timer paging
-  'Warm Difficulty Workbench': '暖色難度工作台', 'Difficulty Workbench': '難度工作台',
-  'Warm Kitchen Dock': '暖色廚房停泊槽', 'Kitchen Dock': '廚房停泊槽',
-  'Previous timers': '上一頁計時器', 'More timers': '下一頁計時器', 'All timers': '全部計時器',
-  'Cook by difficulty': '按難度選菜', 'Show all levels': '顯示全部難度', 'Only this level': '只看此級', '{n} dishes': '{n} 道菜',
-  'Ticks carry into the cooking drawer': '勾選會帶入烹調時的材料抽屜',
-  'Extra large': '特大', 'Cancel all': '取消全部','Dock': '停泊槽', 'Show dock': '展開停泊槽', 'Hide dock': '收起停泊槽', 'Manage': '管理',
-  'Ingredient check': '材料核對', '<b>Last command:</b> {label} · can be undone': '<b>上一個指令：</b>{label} · 可復原',
-  'Ready — say a command or point and hold': '準備就緒 — 說出指令，或指向並停留',
-  'An “Undo: Next step” button appears (V1 bottom bar · V2 top capsule · V3 safety strip). Point at it and close the hand — back to Step 3.': '畫面出現「復原：下一步」按鈕（V1 底部列 · V2 頂部膠囊 · V3 安全帶）。指向它並握拳 — 回到第 3 步。',
+  // Round 2 UI (#R2-3): timer paging, shared Round-2 labels
+  'Previous timers': '上一頁計時器', 'More timers': '下一頁計時器',
+  'Cancel all': '取消全部',
   '{a} of {b}': '{a} / {b} 道', 'in this filter': '此篩選', 'No new ingredients for this step': '此步驟沒有新材料',
   'Close timers': '關閉計時器', 'Step controls': '步驟控制', 'Check': '報時',
   '④ Error recovery: Undo, “Did you mean”, confirm': '④ 錯誤恢復：復原、「你是不是想說」、確認',
@@ -345,6 +326,7 @@ const RULES = [
   [/^No active timers\. Say (".*")\.$/, (m) => `沒有進行中的計時器。說 ${m[1]} 開始計時。`],
   [/^No active timer to adjust\. Say (".*")$/, (m) => `沒有可調整的計時器。說 ${m[1]}`],
   [/^Unknown timer change$/, () => '無法辨認計時調整'],
+  [/^Timer not found$/, () => '找不到這個計時器'],
   [/^(.+) shortened to the 10 s minimum$/, (m) => `「${trLabel(m[1])}」已縮短至最少 10 秒`],
   [/^(.+) is already at the 10 s minimum$/, (m) => `「${trLabel(m[1])}」已是最少 10 秒，不能再減`],
   [/^Added (.+?) to (.+)$/, (m) => `已為「${trLabel(m[2])}」加 ${trDuration(m[1])}`],
@@ -399,7 +381,6 @@ const RULES = [
   [/^Swipes work inside a recipe\. Point at a card and grab to open it$/, () => '揮手只在食譜內有效。指向食譜卡並握拳即可打開'],
   [/^(.+) is already saved$/, (m) => `${dishName(m[1])}已在收藏中`],
   [/^(.+) is not in Saved$/, (m) => `${dishName(m[1])}不在收藏中`],
-  [/^Removed (.+) from Saved$/, (m) => `已從收藏移除${dishName(m[1])}`],
   [/^Saved (.+)$/, (m) => `已收藏${dishName(m[1])}`],
   [/^Showing all recipes$/, () => '顯示全部食譜'],
   [/^No recipes match "(.*)"\. Try (".*")$/, (m) => `沒有符合「${m[1]}」的食譜。試說 ${m[2]}`],
