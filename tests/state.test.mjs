@@ -331,7 +331,33 @@ test('difficulty filters: easy / medium / hard (+ quick kept for voice)', () => 
   assert.deepEqual(ids(s), ['beef-stew', 'cookies']);
   assert.equal(reduce(s, { type: 'SET_FILTER', filter: 'hard' }).lastFeedback.message, 'Already showing hard');
   s = run(s, { type: 'SEARCH', query: 'beef' });
-  assert.deepEqual(ids(s), ['beef-stew'], 'filter and search combine');
+  assert.deepEqual(ids(s), ['beef-stew'], 'search matches beef stew');
+});
+
+test('V9 search priority: search overrides Easy/Medium/Hard/Saved filters and filter click clears search', () => {
+  // User is on Easy filter -> searches "curry" (Medium) -> Curry MUST show and filter resets to all
+  let s = run(initialState(), { type: 'SET_FILTER', filter: 'easy' });
+  assert.deepEqual(ids(s), ['fried-rice', 'tomato-egg', 'salad']);
+  s = reduce(s, { type: 'SEARCH', query: 'curry' });
+  assert.deepEqual(ids(s), ['curry']);
+  assert.equal(s.filter, 'all');
+
+  // Undo restores back to Easy filter with empty query
+  s = reduce(s, { type: 'UNDO' });
+  assert.equal(s.filter, 'easy');
+  assert.equal(s.query, '');
+  assert.deepEqual(ids(s), ['fried-rice', 'tomato-egg', 'salad']);
+
+  // Empty Saved filter -> searching "curry" still finds Curry across all recipes
+  s = reduce(s, { type: 'SET_FILTER', filter: 'saved' });
+  assert.deepEqual(ids(s), []);
+  s = reduce(s, { type: 'SEARCH', query: 'curry' });
+  assert.deepEqual(ids(s), ['curry']);
+
+  // Clicking a filter pill after searching clears the old search query
+  s = reduce(s, { type: 'SET_FILTER', filter: 'hard' });
+  assert.equal(s.query, '');
+  assert.deepEqual(ids(s), ['beef-stew', 'cookies']);
 });
 
 test('TIMER_ADJUST: +/- 1 min on the timer nearest to done, clamped at 10 s', () => {

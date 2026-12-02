@@ -112,7 +112,7 @@ All four input channels drive the same reducer actions, so each transition has t
 | Home → Overview | point at a card and dwell 0.8 s (`js/views/variant1_view.js:167`) | "Open fried rice"; "Open egg" → pick one (`js/voice_parser.js:300`) | click card | — |
 | Home filter / Saved | dwell 0.8 s on a pill (`js/views/variant1_view.js:160`) | "Easy recipes" (`js/voice_parser.js:276`), "Saved recipes" (`js/voice_parser.js:271`) | click pill | — |
 | Home search | — | "Search curry" (`js/voice_parser.js:281`) | type in the search box (`js/views/variant1_view.js:183`) | typing |
-| Overview → Home | swipe right | "Back", "Go home" (`js/voice_parser.js:513`) | Back button | ← (`js/demo_controls.js:232`) |
+| Overview → Home | swipe right | "Back", "Go home" (`js/voice_parser.js:515`) | Back button | ← (`js/demo_controls.js:232`) |
 | Overview → Focus | dwell 0.8 s on "Start cooking" | "Start cooking" (`js/voice_parser.js:310`) | click | — |
 | Focus: next step | swipe left, or dwell Next (`js/views/variant1_view.js:369`) | "Next step" (`js/voice_parser.js:338`) | click Next | → (`js/demo_controls.js:231`) |
 | Focus: previous step | swipe right, or dwell Prev | "Go back", "Previous step" (`js/voice_parser.js:339`) | click Prev | ← |
@@ -192,7 +192,7 @@ Timers keep running on every screen (a periodic tick, `js/app.js:427`), and the 
 Prof. Wong asked how users recover *beyond* audio-visual confirmation. The lecture notes that recognition-based interfaces need "feedback facilities … due to recognition error" (Introduction to Multimodal Interface Design.pdf p.50). We distinguish two failure types and add a third layer for risky commands.
 
 ![Unrecognised](../screenshots/v4/09_focus_recovery_unrecognised.png)
-*Figure 9 — Layer 1, unrecognised command. The recogniser heard "timmy". The dashed recovery box states what was heard and why it failed ("Heard "timmy" · Not understood"), asks "Did you mean…?", and offers three executable commands chosen from the words heard (timer-like → "Set timer for 5 minutes", "Check timer", "Add 1 minute"; `js/voice_parser.js:450`–`js/voice_parser.js:453`) plus Cancel. Options can be chosen by dwell, saying the label, or saying "first/second/third".*
+*Figure 9 — Layer 1, unrecognised command. The recogniser heard "timmy". The dashed recovery box states what was heard and why it failed ("Heard "timmy" · Not understood"), asks "Did you mean…?", and offers three executable commands chosen from the words heard (timer-like → "Set timer for 5 minutes", "Check timer", "Add 1 minute"; `js/voice_parser.js:451`–`js/voice_parser.js:454`) plus Cancel. Options can be chosen by dwell, saying the label, or saying "first/second/third".*
 
 ![Undo bar](../screenshots/v4/08_focus_undo_bar.png)
 *Figure 8 — Layer 2, a command that was recognised but was not what the user meant (here an accidental "next step"). The bottom bar shows "✓ Step 4 of 8" with a black "Undo: Next step" button and a 5-second countdown bar (`js/app.js:30`, `js/views/recovery_ui.js:55`).*
@@ -309,6 +309,7 @@ The lecture compares data gloves (accurate, but uncomfortable, hard to fit diffe
 | Locked (tag `V4`) | Single app; cleaner Focus page (one-row cues, left-aligned balanced text, duration emphasis, Repeat + Mute) | Final design described in this report. |
 | Dish photos (tag `V6`) | Real dish photographs replace the flat SVG drawings on Home and Overview; the SVG stays as an automatic fallback | Dishes are recognisable at a glance from across the kitchen; no broken image if a file is missing. |
 | Real-webcam calibration & grab retirement (tags `V7`, `V8`) | Live webcam trials showed frontal 2D foreshortening broke index-reach pinch, 280 ms swipe window was too tight at 15 FPS, and closing a fist caused wrist dip + fingertip self-occlusion | Replaced closed-fist grab with snappy **Hover-and-Dwell (0.8 s / 0.6 s Ingredients)** + Voice (closed fist kept solely as an anti-false-trigger guard); upgraded frontal pinch via non-pinch finger curl (`otherFingersCurl`) and 420 ms wind-up-tolerant swipes. |
+| Search priority & phonetic ASR recovery (tag `V9`) | Live microphone trials showed an active difficulty/saved filter hid search results (e.g. searching "curry" under Easy) and accent/homophone slips ("heart recipes") missed keyword-only suggestions | Made Search always take #1 priority across all 8 recipes (resetting the filter pill cleanly), and added a phonetic skeleton + Levenshtein ranker to "Did you mean…?" so near-homophones surface the intended command first. |
 
 ---
 
@@ -316,7 +317,7 @@ The lecture compares data gloves (accurate, but uncomfortable, hard to fit diffe
 
 ### 5.1 Architecture
 
-The prototype is a client-side web app (`index.html`, no server logic). All inputs become the same actions for one pure reducer (`js/state.js`), so the behaviour is identical for every modality and is unit-tested (77 tests, `node --test`).
+The prototype is a client-side web app (`index.html`, no server logic). All inputs become the same actions for one pure reducer (`js/state.js`), so the behaviour is identical for every modality and is unit-tested (79 tests, `node --test`).
 
 ```
 webcam ─► ml5 handPose (21 keypoints) ─► gesture_core: mirror, C-D region, EMA, swipe / pinch ───────┐
@@ -353,7 +354,7 @@ The recogniser runs continuously with interim results (`js/voice_engine.js:64`, 
 | Ingredients | "Ingredients", "What do I need" / "Read ingredients" | OPEN_INGREDIENTS / READ_INGREDIENTS | `js/voice_parser.js:335`, `js/voice_parser.js:424` |
 | Timers | "Set timer for 5 minutes", "Add 1 minute", "Pause timer", "Resume timer", "Check timer", "Open timers", "Cancel all timers" | TIMER_* | `js/voice_parser.js:354`, `js/voice_parser.js:408`, `js/voice_parser.js:323`, `js/voice_parser.js:324`, `js/voice_parser.js:418`, `js/voice_parser.js:420`, `js/voice_parser.js:402` |
 | Home | "Open fried rice", "Search curry", "Easy recipes", "Saved recipes" | OPEN_RECIPE / SEARCH / SET_FILTER | `js/voice_parser.js:300`, `js/voice_parser.js:281`, `js/voice_parser.js:276`, `js/voice_parser.js:271` |
-| Overview | "Save", "Start cooking", "Go home" | SAVE / START_COOKING / GO_HOME | `js/voice_parser.js:308`, `js/voice_parser.js:310`, `js/voice_parser.js:513` |
+| Overview | "Save", "Start cooking", "Go home" | SAVE / START_COOKING / GO_HOME | `js/voice_parser.js:308`, `js/voice_parser.js:310`, `js/voice_parser.js:515` |
 | Recovery | "Undo", "Cancel that", "Wrong command" · "Confirm", "Yes" · "No", "Keep timers" · "first", "second" | UNDO · CONFIRM_RECOVERY · DISMISS_RECOVERY | `js/voice_parser.js:394`, `js/voice_parser.js:379`, `js/voice_parser.js:381`, `js/voice_parser.js:385` |
 
 Output modalities: SpeechSynthesis reads steps, ingredients, timer status and questions (`js/voice_engine.js:180`); Web Audio earcons confirm, warn, navigate and alarm, all within 260–660 Hz (`js/audio_feedback.js:16`, `js/audio_feedback.js:17`).
@@ -453,7 +454,7 @@ Each row was checked by `tools/verify_docs.py`: the file exists, the line exists
 | `js/voice_parser.js:300` | `return A('AMBIGUOUS_OPEN'` | "open egg" |
 | `js/voice_parser.js:308` | `return A('SAVE')` | "Save" |
 | `js/voice_parser.js:310` | `A('START_COOKING')` | "Start cooking" |
-| `js/voice_parser.js:513` | `tag(A('GO_HOME'))` | "Go home" |
+| `js/voice_parser.js:515` | `tag(A('GO_HOME'))` | "Go home" |
 | `js/voice_parser.js:320` | `return A('EXIT_FOCUS')` | "Exit" |
 | `js/voice_parser.js:323` | `return A('TIMER_PAUSE')` | "Pause timer" |
 | `js/voice_parser.js:324` | `return A('TIMER_RESUME')` | "Resume timer" |
@@ -473,10 +474,10 @@ Each row was checked by `tools/verify_docs.py`: the file exists, the line exists
 | `js/voice_parser.js:420` | `return A('OPEN_TIMER_PANEL')` | "Open timers" |
 | `js/voice_parser.js:424` | `return A('READ_INGREDIENTS')` | "Read ingredients" |
 | `js/voice_parser.js:437` | `export function suggestForUnrecognised` | "Did you mean…?" |
-| `js/voice_parser.js:450` | `tim\|min\|sec\|clock\|alarm` | timer-like words |
-| `js/voice_parser.js:451` | `Set timer for 5 minutes` | suggestion 1 |
-| `js/voice_parser.js:452` | `add('Check timer'` | suggestion 2 |
-| `js/voice_parser.js:453` | `Add 1 minute` | suggestion 3 |
+| `js/voice_parser.js:451` | `tim\|min\|sec\|clock\|alarm` | timer-like words |
+| `js/voice_parser.js:452` | `Set timer for 5 minutes` | suggestion 1 |
+| `js/voice_parser.js:453` | `add('Check timer'` | suggestion 2 |
+| `js/voice_parser.js:454` | `Add 1 minute` | suggestion 3 |
 | `js/voice_engine.js:14` | `RESTART_DELAY_MS = 300` | auto-restart delay |
 | `js/voice_engine.js:64` | `r.continuous = true` | continuous recognition |
 | `js/voice_engine.js:65` | `r.interimResults = true` | interim results |

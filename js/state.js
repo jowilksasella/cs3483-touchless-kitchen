@@ -270,7 +270,7 @@ function setSaved(state, action, want) {
 function search(state, action) {
   if (state.screen === SCREENS.FOCUS) return hint(state, action, 'Say "Exit" to leave cooking mode before searching');
   const query = String(action.query ?? '').trim();
-  let next = { ...state, query };
+  let next = { ...state, query, ...(query ? { filter: 'all' } : {}) };
   if (state.screen !== SCREENS.HOME) next = { ...leaveCooking(next, SCREENS.HOME), recipeId: null };
   if (!query) return ok(next, action, 'Showing all recipes');
   const n = visibleRecipes(next).length;
@@ -280,12 +280,12 @@ function search(state, action) {
 
 function setFilter(state, action) {
   if (!FILTERS.includes(action.filter)) return fail(state, action, 'Unknown filter');
-  if (action.filter === state.filter) return hint(state, action, `Already showing ${action.filter}`, { sound: null });
+  if (action.filter === state.filter && !state.query) return hint(state, action, `Already showing ${action.filter}`, { sound: null });
   const label = {
     all: 'all recipes', easy: 'easy recipes', medium: 'medium recipes', hard: 'hard recipes',
     quick: 'quick recipes (15 min or less)', saved: 'saved recipes',
   }[action.filter];
-  return ok({ ...state, filter: action.filter }, action, `Showing ${label}`);
+  return ok({ ...state, filter: action.filter, query: '' }, action, `Showing ${label}`);
 }
 
 function setIngredients(state, action, want) {
@@ -838,13 +838,15 @@ export function createStore(reducer = reduce, init = initialState()) {
 // ------------------------------------------------------------------ view model
 
 function visibleRecipes(state) {
-  let list = searchRecipes(state.query, RECIPES);
-  if (state.filter === 'quick') list = list.filter((r) => r.tags.includes('quick'));
-  else if (state.filter === 'saved') list = list.filter((r) => state.saved.includes(r.id));
-  else if (state.filter === 'easy' || state.filter === 'medium' || state.filter === 'hard') {
-    list = list.filter((r) => r.difficultyId === state.filter);
+  const q = String(state.query ?? '').trim();
+  // Search always has #1 priority across all recipes regardless of filter state.
+  if (q) return searchRecipes(q, RECIPES);
+  if (state.filter === 'quick') return RECIPES.filter((r) => r.tags.includes('quick'));
+  if (state.filter === 'saved') return RECIPES.filter((r) => state.saved.includes(r.id));
+  if (state.filter === 'easy' || state.filter === 'medium' || state.filter === 'hard') {
+    return RECIPES.filter((r) => r.difficultyId === state.filter);
   }
-  return list;
+  return RECIPES;
 }
 
 /**

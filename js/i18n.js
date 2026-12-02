@@ -202,7 +202,7 @@ export function t(en, params) {
 // ------------------------------------------------------------------ voice command glosses (cheat sheets)
 export const GLOSS = {
   'Open fried rice': '打開蛋炒飯', 'Search egg': '搜尋雞蛋', 'Quick recipes': '快速食譜', 'Saved recipes': '已收藏食譜',
-  'Show all': '顯示全部', 'Bigger': '放大字體', 'Start cooking': '開始烹調', 'Save': '收藏', 'Read aloud': '朗讀',
+  'Show all': '顯示全部', 'Bigger': '放大字體', 'Smaller': '縮小字體', 'Start cooking': '開始烹調', 'Save': '收藏', 'Read aloud': '朗讀',
   'Back': '返回', 'Go home': '回主頁', 'Next step': '下一步', 'Go back': '上一步', 'Repeat': '重讀', 'Ingredients': '材料',
   'Set timer for 5 minutes': '計時 5 分鐘', 'Set timer for 5 min': '計時 5 分鐘', 'Mute': '靜音', 'Unmute': '取消靜音', 'Stop': '停止朗讀', 'Pause': '暫停', 'Resume': '繼續', 'Exit': '離開',
   'Search curry': '搜尋咖哩', 'Open tomato and egg': '打開番茄炒蛋', 'Save this recipe': '收藏此食譜', 'Start the recipe': '開始食譜',
@@ -211,7 +211,7 @@ export const GLOSS = {
   // Round 2
   'Easy recipes': '簡單食譜', 'Medium recipes': '中等食譜', 'Hard recipes': '困難食譜', 'Read ingredients': '朗讀本步材料',
   'What ingredients for this step': '此步驟要甚麼材料', 'Check timer': '報時', 'How much time left': '還剩多少時間',
-  'Add 1 minute': '加 1 分鐘', 'Minus 1 minute': '減 1 分鐘', 'Open timers': '打開計時器', 'Close timers': '關閉計時器',
+  'Add 1 minute': '加 1 分鐘', 'Minus 1 minute': '減 1 分鐘', 'Open timers': '打開計時器', 'Close timers': '關閉計時器', 'Pause timer': '暫停計時器',
   'Cancel all timers': '取消全部計時器', 'Undo': '復原', 'Cancel that': '撤銷上一個指令', 'Wrong command': '指令錯了',
   'Confirm': '確認', 'Yes': '是', 'No': '不要', 'Never mind': '算了', 'First': '第一項', 'Second': '第二項', 'Third': '第三項',
   'Open egg': '打開「蛋」（多項符合）',

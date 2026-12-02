@@ -429,10 +429,10 @@ function anyScreenRule(t) {
 
 /**
  * 2–3 executable suggestions for an utterance that was not understood:
- * keyword fragments first (tim/min → timer, ing/how much → ingredients,
- * back/ex → previous/exit, a dish-like word → "Open <dish>" …), then the
- * screen's most frequent commands. Each = { label, action }; labels are
- * speakable commands that parse back to the same action on that screen.
+ * multi-word high-confidence phonetic hits first, then keyword fragments,
+ * then full phonetic + Levenshtein ranking (e.g. "heart recipes" → "Hard recipes"),
+ * then screen defaults. Labels parse back to the same action.
+ *
  */
 export function suggestForUnrecognised(transcript, ctx = {}) {
   const c = ctx ?? {};
@@ -446,7 +446,8 @@ export function suggestForUnrecognised(transcript, ctx = {}) {
     if (out.length < 3 && !out.some((o) => o.label === label)) out.push({ label, action });
   };
   const has = (rx) => rx.test(t);
-
+  const fuzzy = t ? rankFuzzyCandidates(t, screen, c) : [];
+  if (t.includes(' ')) { for (const { cand, score } of fuzzy) { if (score >= 0.84) add(cand.label, cand.action); } }
   if (has(/\b(?:tim|min|sec|clock|alarm|count|hour)/)) {
     if (focus) add('Set timer for 5 minutes', A('TIMER_ADD', { durationMs: 300000, label: timerLabel(c, 300000) }));
     add('Check timer', A('TIMER_CHECK'));
@@ -478,6 +479,7 @@ export function suggestForUnrecognised(transcript, ctx = {}) {
       if (NAME_WORDS.get(r.id).some((n) => words.some((w) => n.startsWith(w)))) add(`Open ${r.name}`, A('OPEN_RECIPE', { id: r.id }));
     }
   }
+  for (const { cand } of fuzzy) add(cand.label, cand.action);
   for (const d of defaultSuggestions({ screen, completed: !!c.completed })) add(d.label, d.action);
   return out;
 }
@@ -534,4 +536,143 @@ export function parseCommand(transcript, ctx = { screen: SCREEN.HOME }) {
     action = unrec(transcript, hint, reason);
   }
   return tag(action);
+}
+
+
+// ------------------------------------------------------------------ V9 phonetic + Levenshtein fuzzy ranking
+
+function levSim(a, b) {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  const m = a.length;
+  const n = b.length;
+  let prev = Array.from({ length: n + 1 }, (_, j) => j);
+  let cur = new Array(n + 1);
+  for (let i = 1; i <= m; i++) {
+    cur[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+    }
+    [prev, cur] = [cur, prev];
+  }
+  return 1 - prev[n] / Math.max(m, n);
+}
+
+/** Lightweight English phonetic skeleton for ASR near-homophones (heart↔hard, safe↔saved, carry↔curry, paws↔pause). */
+export function phoneticKey(word) {
+  let s = String(word ?? '').toLowerCase().replace(/[^a-z]/g, '');
+  if (!s) return '';
+  s = s
+    .replace(/aw|ow|ew/g, 'o')
+    .replace(/cc(?=[ei])|x/g, 'ks')
+    .replace(/ph/g, 'f')
+    .replace(/ck|qu|c|q/g, 'k')
+    .replace(/sh|ch|zh/g, 's')
+    .replace(/th/g, 't')
+    .replace(/z/g, 's')
+    .replace(/d/g, 't')
+    .replace(/b/g, 'p')
+    .replace(/g/g, 'k')
+    .replace(/v|w/g, 'f');
+  const head = /^[aeiouy]/.test(s) ? 'a' : '';
+  const body = s.replace(/[aeiouy]+/g, '').replace(/(.)\1+/g, '$1');
+  return head + body;
+}
+
+const GENERIC_WORDS = new Set(['the', 'a', 'an', 'to', 'for', 'my', 'me', 'of', 'this', 'please', 'recipe', 'recipes', 'dish', 'open', 'show', 'all']);
+
+function wordSim(h, c) {
+  if (h === c) return 1;
+  const charS = levSim(h, c);
+  const phH = phoneticKey(h);
+  const phC = phoneticKey(c);
+  const phonS = phH && phC ? levSim(phH, phC) * 0.94 : 0;
+  const pref = h.length >= 3 && c.length >= 3 && (c.startsWith(h.slice(0, 3)) || h.startsWith(c.slice(0, 3))) ? 0.65 : 0;
+  return Math.max(charS, phonS, pref);
+}
+
+function phraseSimilarity(heardNorm, candLabel) {
+  const cNorm = normaliseTranscript(candLabel);
+  if (!heardNorm || !cNorm) return 0;
+  const hw = heardNorm.split(' ').filter((w) => w.length >= 2);
+  const cw = cNorm.split(' ').filter((w) => w.length >= 2);
+  if (!hw.length || !cw.length) return 0;
+  let hSum = 0; let hWeight = 0;
+  for (const h of hw) {
+    const w = GENERIC_WORDS.has(h) ? 0.42 : 1.0;
+    let best = 0;
+    for (const c of cw) best = Math.max(best, wordSim(h, c));
+    hSum += best * w; hWeight += w;
+  }
+  let cSum = 0; let cWeight = 0;
+  for (const c of cw) {
+    const w = GENERIC_WORDS.has(c) ? 0.42 : 1.0;
+    let best = 0;
+    for (const h of hw) best = Math.max(best, wordSim(h, c));
+    cSum += best * w; cWeight += w;
+  }
+  const compactHeard = heardNorm.replace(/\s+/g, '');
+  const compactCand = cNorm.replace(/\s+/g, '');
+  const compactSim = Math.max(levSim(compactHeard, compactCand), levSim(phoneticKey(compactHeard), phoneticKey(compactCand)) * 0.92);
+  return Math.max(0.55 * (hWeight ? hSum / hWeight : 0) + 0.45 * (cWeight ? cSum / cWeight : 0), compactSim * 0.96);
+}
+
+function candidatesForScreen(screen, c) {
+  if (screen === SCREEN.FOCUS) {
+    if (c.completed) {
+      return [
+        { label: 'Exit', action: A('EXIT_FOCUS') },
+        { label: 'Go back', action: A('PREV_STEP') },
+        { label: 'Repeat', action: A('TTS_REPEAT') },
+        { label: 'Undo', action: A('UNDO') },
+      ];
+    }
+    return [
+      { label: 'Next step', action: A('NEXT_STEP') },
+      { label: 'Go back', action: A('PREV_STEP') },
+      { label: 'Repeat', action: A('TTS_REPEAT') },
+      { label: 'Ingredients', action: A('OPEN_INGREDIENTS') },
+      { label: 'Read ingredients', action: A('READ_INGREDIENTS') },
+      { label: 'Set timer for 5 minutes', action: A('TIMER_ADD', { durationMs: 300000, label: timerLabel(c, 300000) }) },
+      { label: 'Open timers', action: A('OPEN_TIMER_PANEL') },
+      { label: 'Check timer', action: A('TIMER_CHECK') },
+      { label: 'Add 1 minute', action: A('TIMER_ADJUST', { deltaMs: 60000 }) },
+      { label: 'Pause timer', action: A('TIMER_PAUSE') },
+      { label: 'Cancel all timers', action: A('TIMER_CANCEL_ALL') },
+      { label: 'Bigger', action: A('FONT_UP') },
+      { label: 'Smaller', action: A('FONT_DOWN') },
+      { label: 'Mute', action: A('TTS_MUTE_TOGGLE') },
+      { label: 'Undo', action: A('UNDO') },
+      { label: 'Exit', action: A('EXIT_FOCUS') },
+    ];
+  }
+  if (screen === SCREEN.OVERVIEW) {
+    return [
+      { label: 'Start cooking', action: A('START_COOKING') },
+      { label: 'Save', action: A('SAVE') },
+      { label: 'Read ingredients', action: A('READ_INGREDIENTS') },
+      { label: 'Read aloud', action: A('TTS_PLAY') },
+      { label: 'Back', action: A('BACK') },
+      { label: 'Check timer', action: A('TIMER_CHECK') },
+      { label: 'Undo', action: A('UNDO') },
+    ];
+  }
+  return [
+    { label: 'Easy recipes', action: A('SET_FILTER', { filter: 'easy' }) },
+    { label: 'Medium recipes', action: A('SET_FILTER', { filter: 'medium' }) },
+    { label: 'Hard recipes', action: A('SET_FILTER', { filter: 'hard' }) },
+    { label: 'Saved recipes', action: A('SET_FILTER', { filter: 'saved' }) },
+    { label: 'Quick recipes', action: A('SET_FILTER', { filter: 'quick' }) },
+    { label: 'Show all', action: A('SET_FILTER', { filter: 'all' }) },
+    { label: 'Undo', action: A('UNDO') },
+    ...RECIPES.map((r) => ({ label: `Open ${r.name}`, action: A('OPEN_RECIPE', { id: r.id }) })),
+  ];
+}
+
+function rankFuzzyCandidates(t, screen, c) {
+  return candidatesForScreen(screen, c)
+    .map((cand) => ({ cand, score: phraseSimilarity(t, cand.label) }))
+    .filter((x) => x.score >= 0.56)
+    .sort((a, b) => b.score - a.score);
 }

@@ -358,3 +358,23 @@ test('suggestForUnrecognised: keyword fragments first, then screen defaults; lab
     }
   }
 });
+
+test('V9 phonetic & fuzzy suggestions: ASR near-homophones rank the intended command #1', () => {
+  const top = (said, ctx) => suggestForUnrecognised(said, ctx).map((o) => o.label);
+  const fctx = { screen: 'focus', recipeName: 'Fried Rice', stepNumber: 3 };
+  assert.equal(top('heart recipes', H)[0], 'Hard recipes', JSON.stringify(top('heart recipes', H)));
+  assert.equal(top('safe recipes', H)[0], 'Saved recipes', JSON.stringify(top('safe recipes', H)));
+  assert.equal(top('media recipes', H)[0], 'Medium recipes', JSON.stringify(top('media recipes', H)));
+  assert.equal(top('open carry', H)[0], 'Open Curry', JSON.stringify(top('open carry', H)));
+  assert.equal(top('neck step', fctx)[0], 'Next step', JSON.stringify(top('neck step', fctx)));
+  assert.equal(top('paws timer', fctx)[0], 'Pause timer', JSON.stringify(top('paws timer', fctx)));
+  assert.equal(top('picker', fctx)[0], 'Bigger', JSON.stringify(top('picker', fctx)));
+  assert.equal(top('and do', fctx)[0], 'Undo', JSON.stringify(top('and do', fctx)));
+  assert.equal(top('accept', fctx)[0], 'Exit', JSON.stringify(top('accept', fctx)));
+  // Every fuzzy suggestion parses back cleanly to its own action type
+  for (const [said, ctx] of [['heart recipes', H], ['safe recipes', H], ['open carry', H], ['neck step', fctx], ['paws timer', fctx], ['picker', fctx], ['and do', fctx], ['accept', fctx]]) {
+    for (const o of suggestForUnrecognised(said, ctx)) {
+      assert.equal(parseCommand(o.label, ctx).type, o.action.type, `${ctx.screen}: "${o.label}"`);
+    }
+  }
+});
