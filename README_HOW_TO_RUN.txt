@@ -1,51 +1,58 @@
 CS3483 Touchless Kitchen Interface — How to run / 執行方法
 =========================================================
 
-【連結】https://jowilksasella.github.io/cs3483-touchless-kitchen/
+[English]
+A. Recommended: run it locally with Start_Demo.bat (webcam + microphone)
+1. On Windows, double-click Start_Demo.bat in this folder.
+   - It starts a small local server (python -m http.server 8765) in a window called
+     "CS3483 Demo Server" and opens Chrome at http://localhost:8765/index.html.
+   - localhost counts as a secure origin, so Chrome allows the webcam (hand gestures)
+     and the microphone (voice commands). Do NOT open index.html by double-clicking:
+     file:// blocks camera, mic and the app's modules.
+   - Requires Python 3 ("Add python.exe to PATH" ticked when installing).
+   - The hand model (ml5 handPose) downloads once from the internet the first time.
+   - Stop the server: close the "CS3483 Demo Server" window.
+2. When Chrome asks, click "Allow" for camera and microphone, then click once or press any key
+   (this unlocks sound and starts listening).
+3. The app opens in English. Switch "EN / 中文" at the top of the side column
+   (or add ?lang=zh / ?lang=en to the URL; the choice is remembered in this browser).
+   - Voice commands are always spoken in English, e.g. "Next step", "Repeat",
+     "Read ingredients", "Set timer for 5 minutes", "Undo", "Exit".
+     The bar at the bottom of each screen lists the main commands; Chinese mode adds a short gloss.
+   - Chinese mode reads steps with an installed Chinese voice (zh-HK > zh-TW > zh-CN) if available.
+4. Keys:
+   - [D]  developer / simulation console: simulated swipe / grab / pinch, typed voice commands
+          (same parser as the mic), guided walkthroughs 1-5, status, reset.
+   - [C]  clean screenshot mode: hides the debug UI, the language toggle and the gesture legend.
+   - Arrow keys = swipe, Enter = grab, +/- = text size, V = voice on/off.
+   - No webcam or mic? Use [D]; the mouse and touch also work.
+
+B. Secondary option: GitHub Pages (no download)
+   https://jowilksasella.github.io/cs3483-touchless-kitchen/
+   Open in desktop Chrome (HTTPS, so camera and mic also work). Same app, same keys.
 
 [繁體中文]
-A. 網上示範（建議）
-1. 用電腦版 Chrome 打開上面的連結（GitHub Pages，已是 HTTPS，鏡頭和麥克風可以使用）。
-2. 連結直接打開「暖色經典抽屜」(Warm Classic Drawer) 原型。介面預設為英文；右上角側欄的「EN / 中文」可切換語言。
-3. Chrome 彈出提示時，選「允許」鏡頭 (camera) 和麥克風 (microphone)，再點擊一下畫面或按任意鍵。
-   - 語音指令使用英文，例如 "Next step"、"Set timer for 5 minutes"、"Exit"；
-     畫面上「說」旁會列出可用指令及中文解釋。
-   - 朗讀 (TTS)：中文模式會用電腦已安裝的中文語音（粵語 zh-HK > 台灣 zh-TW > 普通話 zh-CN）；
-     沒有中文語音時會改為英文朗讀。
-4. 語言亦可在網址加 ?lang=zh 或 ?lang=en（舊連結 app.html 會自動轉到 index.html）。
-   - 鍵盤 [D]：開關開發者／模擬主控台 (dev console)。
-   - 鍵盤 [C]：簡潔截圖模式 (clean screenshot mode)，隱藏所有除錯元素（包括語言切換及手勢說明）。
-   - 沒有鏡頭／麥克風：用 [D] 模擬面板按按鈕模擬手勢和語音；滑鼠亦可直接點擊。
+A. 建議：用 Start_Demo.bat 在本機執行（可用網絡攝影機 + 咪高峰）
+1. 在 Windows 雙擊本資料夾內的 Start_Demo.bat。
+   - 它會在「CS3483 Demo Server」視窗啟動本機伺服器（python -m http.server 8765），
+     並用 Chrome 打開 http://localhost:8765/index.html。
+   - localhost 屬安全來源，Chrome 才會允許鏡頭（手勢）與咪高峰（語音）。
+     請勿直接雙擊 index.html（file:// 會封鎖鏡頭、咪高峰與程式模組）。
+   - 需要已安裝 Python 3（安裝時剔選 "Add python.exe to PATH"）。
+   - 手部模型 (ml5 handPose) 第一次需要上網下載。
+   - 停止伺服器：關閉「CS3483 Demo Server」視窗。
+2. Chrome 詢問時，按「允許」鏡頭及咪高峰，然後點一下畫面或按任意鍵（啟用聲音及開始聆聽）。
+3. 介面預設英文；可在側欄頂部「EN / 中文」切換（或在網址加 ?lang=zh / ?lang=en，瀏覽器會記住選擇）。
+   - 語音指令一律以英文說出，例如 "Next step"、"Repeat"、"Read ingredients"、
+     "Set timer for 5 minutes"、"Undo"、"Exit"；每頁底部列出主要指令，中文模式附中文解釋。
+   - 中文模式如電腦已安裝中文語音（粵語 zh-HK > 台灣 zh-TW > 普通話 zh-CN）會以中文朗讀。
+4. 按鍵：
+   - [D] 開發者／模擬控制台：模擬揮手／握拳／捏合、輸入語音指令（與咪高峰同一解析器）、
+         導覽示範 1-5、狀態、重設。
+   - [C] 乾淨截圖模式：隱藏除錯介面、語言切換及手勢說明。
+   - 方向鍵 = 揮手，Enter = 握拳，+/- = 字體大小，V = 開關語音。
+   - 沒有鏡頭或咪高峰？用 [D] 模擬面板；滑鼠及觸控亦可操作。
 
-B. 離線備用（沒有網絡時）
-1. 下載整個資料夾，在 Windows 雙擊 Start_Demo.bat。
-   - 它會在此資料夾啟動本地伺服器（python -m http.server 8765），
-     再以 Chrome 開啟 http://localhost:8765/index.html。
-   - 請勿直接雙擊 html 檔：以 file:// 開啟時，Chrome 會封鎖鏡頭和麥克風。
-   - 需要已安裝 Python 3（安裝時勾選 "Add python.exe to PATH"）。
-   - 停止伺服器：關閉 "CS3483 Demo Server" 視窗。
-   - 注意：手部模型 (ml5 handPose) 第一次仍需要網絡下載；離線時請用 [D] 模擬面板。
-
-[English]
-A. Online demo (recommended)
-1. Open the link above in desktop Chrome (GitHub Pages is HTTPS, so camera and mic work).
-2. The link opens the "Warm Classic Drawer" prototype directly. The UI defaults to English;
-   switch "EN / 中文" at the top right of the side column.
-3. When Chrome asks, click "Allow" for camera and microphone, then click once or press any key.
-   - Voice commands are in English, e.g. "Next step", "Set timer for 5 minutes", "Exit".
-   - TTS in Chinese mode uses an installed Chinese voice (zh-HK > zh-TW > zh-CN),
-     otherwise it reads the English text.
-4. Language can also be set with ?lang=zh or ?lang=en (old app.html links redirect to index.html).
-   - Key [D]: toggle the developer / simulation console.
-   - Key [C]: clean screenshot mode (hides all debug UI, the language toggle and the gesture legend).
-   - No camera or mic? Use the [D] simulation panel; the mouse also works.
-
-B. Offline fallback
-1. Download the folder and double-click Start_Demo.bat on Windows.
-   - It starts a local server in this folder (python -m http.server 8765)
-     and opens Chrome at http://localhost:8765/index.html.
-   - Do not open the html files directly: file:// blocks camera and mic.
-   - Requires Python 3 ("Add python.exe to PATH" ticked when installing).
-   - Stop the server: close the "CS3483 Demo Server" window.
-   - The hand model (ml5 handPose) still downloads from the internet the first time;
-     offline, use the [D] simulation panel.
+B. 次選：GitHub Pages（毋須下載）
+   https://jowilksasella.github.io/cs3483-touchless-kitchen/
+   用桌面版 Chrome 打開（HTTPS，鏡頭及咪高峰同樣可用）；功能與按鍵相同。

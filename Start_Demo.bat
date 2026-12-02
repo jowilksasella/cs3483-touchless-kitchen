@@ -52,4 +52,8 @@ echo Demo opened at %URL%
 echo If the page is blank, check the "CS3483 Demo Server" window for errors
 echo (for example: port %PORT% already in use by an earlier server window).
 echo When Chrome asks, click "Allow" for camera and microphone.
+echo.
+echo The app starts in English. Use the EN / Chinese toggle in the side column, or add ?lang=zh to the URL.
+echo Keys: [D] developer / simulation console   [C] clean screenshot mode.
+echo No webcam or mic? Press [D] and use the simulated gestures and typed voice commands.
 endlocal
