@@ -118,7 +118,7 @@ Wireframe UI labels worth reusing (same file): Home "Recipes", search placeholde
 
 ## 3. Verified Results (Commands, Exit Codes, Real Observations ONLY)
 
-**#V5-1 docs, 2026-12-02 ~15:00–17:30 HKT, all on the Windows PC via `win-ssh` (no app code changed):**
+**#V5-1 docs, finished 2026-12-02 ~17:30 HKT, all on the Windows PC via `win-ssh` (no app code changed):**
 - Sources actually extracted (Python fitz / python-docx on Windows, text only, PDF page numbers kept in gitignored `tmp\syn\txt\*.txt`): `Theories and Principles.pdf` (42 p.), `Human_Factor.pdf` (57 p.), `Guidelines.pdf` (72 p.), `Natural User Interface - Input and Output Devices.pdf` (27 p.), `Introduction to Multimodal Interface Design.pdf` (57 p.), `Handpose.pdf` (6 p.); Canvas HTML `Project Final Report [340917]`, `Video Demonstration [340918]`, `Course Information`, announcements (incl. "Submission of project design report": tutorial session Monday 15:00 or 21:30 + all names required); `Project Description.docx`; `Project Design Report (figure versions).docx` (members, IDs, design-stage roles); `05_Project_Design_Report\figures\draw_wireframes_v2.py` line 175 (A3 step text `ha="center"`).
 - Groupmate AI draft of the Final Report: **not found** (file-name search for final/draft/report over every CS3483 folder except `06_Prototype`).
 - `python tools/verify_docs.py` → `citations: 140 unique path:line, 140 verified with token; appendix rows 140` · `external wireframe citation … True` · `screenshots referenced: 12, missing 0` · `\rightarrow occurrences: 0` · `SRT: 57 cues, last end 280.000s, max 2 lines/cue, max 43 chars/line, max 16.4 chars/s` · `script: 9 timed rows, ends at 4:40` · `RESULT PASS (0 failures)`.
