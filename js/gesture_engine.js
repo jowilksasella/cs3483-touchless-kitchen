@@ -20,7 +20,7 @@
 // Never throws on missing camera / denied permission / model failure: status
 // becomes 'no-camera' | 'denied' | 'model-error' and simulate() keeps working.
 
-import { createGestureCore, curlRatio, pinchRatio, palmSize, pinchPosture } from './gesture_core.js';
+import { createGestureCore, curlRatio, otherFingersCurl, pinchRatio, palmSize, pinchPosture } from './gesture_core.js';
 
 export const GESTURE_STATUSES = Object.freeze(['loading', 'ready', 'tracking', 'no-camera', 'denied', 'model-error', 'stopped']);
 
@@ -153,7 +153,7 @@ export async function createGestureEngine({ container, onEvent, onStatus, opts =
     }
     const k = latest[0]?.keypoints;
     lastMetrics = k && k.length >= 21
-      ? { palm: palmSize(k), curl: curlRatio(k), pinch: pinchRatio(k), pinchPose: pinchPosture(k) }
+      ? { palm: palmSize(k), curl: curlRatio(k), other: otherFingersCurl(k), pinch: pinchRatio(k), pinchPose: pinchPosture(k) }
       : null;
     for (const ev of events) {
       if (ev.type === 'hand') setStatus(ev.present ? 'tracking' : 'ready');
@@ -208,8 +208,8 @@ export async function createGestureEngine({ container, onEvent, onStatus, opts =
         p.textSize(10);
         const m = lastMetrics;
         const c = lastCursor;
-        p.text(m ? `curl ${m.curl.toFixed(2)}  pinch ${m.pinch.toFixed(2)}  pose ${m.pinchPose ? 'P' : '-'}  palm ${m.palm.toFixed(0)}px` : 'no hand', 6, 9);
-        p.text(c ? `cursor ${c.x.toFixed(2)},${c.y.toFixed(2)} ${c.busy ? 'BUSY' : ''} ${c.grabbing ? 'GRAB' : ''}` : '', 6, 24);
+        p.text(m ? `curl ${m.curl.toFixed(2)} oth ${m.other.toFixed(2)} pin ${m.pinch.toFixed(2)} ${m.pinchPose ? 'P' : '-'}` : 'no hand', 6, 9);
+        p.text(c ? `cur ${c.x.toFixed(2)},${c.y.toFixed(2)} ${c.closing ? 'LOCK' : ''} ${c.grabbing ? 'GRAB' : ''} ${c.pinching ? 'PINCH' : ''} ${c.busy && !c.closing && !c.pinching ? 'SWIPE' : ''}` : '', 6, 24);
       }
     };
   }

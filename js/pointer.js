@@ -112,7 +112,9 @@ export function createPointer({ screenEl, cursorEl, onActivate, onGrabMiss } = {
     if (cursorEl) {
       cursorEl.hidden = false;
       cursorEl.style.transform = `translate(${px}px, ${py}px)`;
+      cursorEl.classList.toggle('is-closing', Boolean(cursor.closing));
       cursorEl.classList.toggle('is-grabbing', Boolean(cursor.grabbing));
+      cursorEl.classList.toggle('is-pinching', Boolean(cursor.pinching));
       cursorEl.classList.toggle('is-busy', Boolean(cursor.busy));
     }
     if (lock && Math.hypot(cursor.x - lock.x, cursor.y - lock.y) > LOCK_MOVE) lock = null;

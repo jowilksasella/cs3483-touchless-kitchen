@@ -113,21 +113,22 @@ test('scale invariance: ratios and event timeline identical at 2x palm size', ()
 
 // ------------------------------------------------------------------ grab
 
-test('grab fires once after >=220 ms of fist, not before; release re-arms', () => {
+test('grab fires once after >=grabHoldMs of fist, not before; release re-arms', () => {
+  const o = DEFAULT_GESTURE_OPTS;
   const core = createGestureCore();
   run(core, hold(0, 300, hand('open')));
   const fistStart = 300;
   const evs = run(core, hold(fistStart, 600, hand('fist')));
   const grabs = evs.filter((e) => e.type === 'grab');
   assert.equal(grabs.length, 1);
-  assert.ok(grabs[0].t - fistStart >= 220, `fired after ${grabs[0].t - fistStart} ms`);
-  assert.ok(grabs[0].t - fistStart < 220 + 2 * DT);
+  assert.ok(grabs[0].t - fistStart >= o.grabHoldMs, `fired after ${grabs[0].t - fistStart} ms`);
+  assert.ok(grabs[0].t - fistStart < o.grabHoldMs + 2 * DT);
   assert.ok(typeof grabs[0].x === 'number' && typeof grabs[0].y === 'number');
 
-  // a short squeeze (< 220 ms) never fires
+  // a short squeeze (< grabHoldMs) never fires
   const core2 = createGestureCore();
   run(core2, hold(0, 300, hand('open')));
-  const short = run(core2, [...hold(300, 180, hand('fist')), ...hold(480, 300, hand('open'))]);
+  const short = run(core2, [...hold(300, o.grabHoldMs - 40, hand('fist')), ...hold(300 + o.grabHoldMs - 40, 300, hand('open'))]);
   assert.deepEqual(types(short), []);
 
   // reopen -> release, fist again -> second grab
@@ -199,6 +200,62 @@ test('grab selects where the cursor was BEFORE the hand closed (no jump on fist)
   ]).find((e) => e.type === 'grab');
   assert.ok(g, 'grab fired');
   assert.ok(Math.abs(g.x - before.x) < 0.01 && Math.abs(g.y - before.y) < 0.01, `grab ${g.x},${g.y} vs before ${before.x},${before.y}`);
+});
+
+test('V7 real-webcam grab: slow 360 ms fist closure with 70 px drift freezes cursor on target', () => {
+  const core = createGestureCore();
+  const open = hand('open', { wx: 300, wy: 360 });
+  const evs = run(core, hold(0, 500, open));
+  const before = evs.all.filter((e) => e.type === 'cursor').at(-1);
+  const fist = hand('fist', { wx: 370, wy: 415 }); // big real-hand dip during closing
+  const closeRun = run(core, [
+    ...hold(500, 360, (t) => lerpHand(open, fist, (t - 500) / 360)),
+    ...hold(860, 300, fist),
+  ]);
+  const g = closeRun.find((e) => e.type === 'grab');
+  assert.ok(g, 'slow fist grab fired');
+  assert.ok(Math.abs(g.x - before.x) < 0.015 && Math.abs(g.y - before.y) < 0.015, `grab ${g.x},${g.y} vs before ${before.x},${before.y}`);
+  const lockedCursors = closeRun.all.filter((e) => e.type === 'cursor' && (e.closing || e.grabbing));
+  assert.ok(lockedCursors.length > 0, 'cursor entered closing/grabbing freeze state');
+  assert.ok(lockedCursors.every((c) => Math.abs(c.x - before.x) < 0.015 && Math.abs(c.y - before.y) < 0.015), 'visible cursor stayed frozen while closing');
+});
+
+test('V7 real-webcam frontal pinch: foreshortened index near palm still zooms up/down', () => {
+  const core = createGestureCore();
+  const frontPinch = (wy) => {
+    const pts = [
+      [0, 0], ...THUMB_BASE, [-0.15, -0.95],
+      [-0.35, -0.95], [-0.30, -1.05], [-0.22, -1.00], [-0.15, -0.95],
+      ...fingerOpen('middle'), ...fingerOpen('ring'), ...fingerOpen('pinky'),
+    ];
+    return pts.map(([x, y]) => ({ x: 320 + x * 80, y: wy + y * 80 }));
+  };
+  assert.ok(indexReach(frontPinch(400)) < 0.3, 'simulated frontal foreshortening');
+  assert.ok(pinchPosture(frontPinch(400)), 'frontal pinch recognised despite foreshortened index');
+  const evs = run(core, [
+    ...hold(0, 200, hand('open')),
+    ...hold(200, 150, frontPinch(400)),
+    ...hold(350, 300, frontPinch(340)), // move hand up while pinched (even with slight sideways sway)
+    ...hold(650, 300, frontPinch(400)), // move hand down
+  ]);
+  assert.deepEqual(types(evs).filter((t) => t.startsWith('pinch')), ['pinch:up', 'pinch:down']);
+  assert.ok(!evs.some((e) => e.type === 'grab'), 'frontal pinch must not trigger grab');
+});
+
+test('V7 real-webcam swipe: 15 FPS natural 360 ms arced swipe with wind-up fires first try', () => {
+  const core = createGestureCore();
+  const frames = [];
+  // 15 FPS (~66 ms/frame): rest -> slight 25 px right wind-up -> 160 px left arc with 35 px vertical arc
+  let t = 0;
+  for (let i = 0; i < 6; i++) { frames.push(frame(t, hand('open', { wx: 340, wy: 380 }))); t += 66; }
+  frames.push(frame(t, hand('open', { wx: 365, wy: 380 }))); t += 66; // wind-up right
+  for (let i = 1; i <= 5; i++) {
+    const u = i / 5;
+    frames.push(frame(t, hand('open', { wx: 365 - 165 * u, wy: 380 - 35 * Math.sin(u * Math.PI) })));
+    t += 66;
+  }
+  const evs = run(core, frames);
+  assert.deepEqual(types(evs).filter((x) => x.startsWith('swipe')), ['swipe:left']);
 });
 
 // ------------------------------------------------------------------ swipe

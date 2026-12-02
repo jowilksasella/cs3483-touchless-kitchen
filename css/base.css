@@ -239,8 +239,14 @@ html:lang(zh-Hant) .pip:empty::after { content: "鏡頭預覽"; }
   position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px;
   border-radius: 50%; background: var(--accent); border: 2px solid var(--white);
 }
+.cursor.is-closing .cursor-ring-bg { stroke: var(--dark); stroke-width: 4; stroke-dasharray: none; }
+.cursor.is-closing .cursor-dot { width: 18px; height: 18px; margin: -9px 0 0 -9px; background: var(--dark); }
 .cursor.is-grabbing .cursor-dot { width: 26px; height: 26px; margin: -13px 0 0 -13px; background: var(--dark); }
+.cursor.is-pinching .cursor-ring-bg { stroke: #2F6F5E; stroke-width: 4; stroke-dasharray: none; }
+.cursor.is-pinching .cursor-dot { width: 20px; height: 20px; margin: -10px 0 0 -10px; background: #2F6F5E; }
 .cursor.is-busy .cursor-ring-bg { stroke-dasharray: 4 4; }
+.cursor.is-closing.is-busy .cursor-ring-bg,
+.cursor.is-pinching.is-busy .cursor-ring-bg { stroke-dasharray: none; }
 .cursor.is-locked .cursor-ring-bg { stroke: var(--line); }
 .cursor.is-fired .cursor-ring { animation: cursor-fire .35s ease-out; }
 @keyframes cursor-fire { 50% { transform: rotate(-90deg) scale(1.3); } }

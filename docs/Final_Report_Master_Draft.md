@@ -105,7 +105,7 @@ The Ingredients drawer (left) and the Timers panel (right) are **modeless second
 
 ### 2.4 Screen-transition × modality matrix
 
-All four input channels drive the same reducer actions, so each transition has the same result whichever modality is used. Mouse and touch go through one delegated click handler (`js/app.js:305`); hand grab and dwell activate the same `[data-gesture]` targets (`js/app.js:275`, `js/pointer.js:122`); swipes and pinches are translated in `js/app.js:277` and `js/app.js:279`.
+All four input channels drive the same reducer actions, so each transition has the same result whichever modality is used. Mouse and touch go through one delegated click handler (`js/app.js:305`); hand grab and dwell activate the same `[data-gesture]` targets (`js/app.js:275`, `js/pointer.js:124`); swipes and pinches are translated in `js/app.js:277` and `js/app.js:279`.
 
 | Transition | Hand gesture | Voice (examples) | Mouse / touch | Keyboard (presenter) |
 |---|---|---|---|---|
@@ -166,7 +166,7 @@ Screenshots are from tag `V4`, except Figures 1, 2, 3 and 11, which were re-capt
 Three levels of ingredient detail are available without leaving the step:
 
 1. **Always on the card (zero actions).** The step card footer lists "Ingredients for this step" with quantities (e.g. "Cooked rice 2 bowls").
-2. **Full list on demand (one action, modeless).** The Ingredients button sits permanently in the top bar. Holding the hand cursor on it for **0.6 s** (shorter than the normal 0.9 s, because it is a frequent, harmless action; `js/views/variant1_view.js:268`, default at `js/pointer.js:122`), grabbing it, or saying "Ingredients" opens a drawer from the left. The drawer highlights the items this step needs (`js/views/variant1_view.js:289`) and the step stays readable beside it. "Close" or "Close ingredients" hides it again.
+2. **Full list on demand (one action, modeless).** The Ingredients button sits permanently in the top bar. Holding the hand cursor on it for **0.6 s** (shorter than the normal 0.9 s, because it is a frequent, harmless action; `js/views/variant1_view.js:268`, default at `js/pointer.js:124`), grabbing it, or saying "Ingredients" opens a drawer from the left. The drawer highlights the items this step needs (`js/views/variant1_view.js:289`) and the step stays readable beside it. "Close" or "Close ingredients" hides it again.
 3. **Eyes-free (voice/TTS).** "Read ingredients" — a button in the drawer (`js/views/variant1_view.js:295`) or the spoken command (`js/voice_parser.js:424`) — reads only this step's ingredients with quantities (`js/state.js:467`). On the Overview the same command reads the whole list (`js/views/variant1_view.js:233`).
 
 The lecture's QuickTime case study warns that hiding controls in a drawer is a problem when "users may prefer some of the controls … to be always available" (Introduction to Multimodal Interface Design.pdf p.19). We therefore keep the drawer's *trigger* always visible and keep this step's ingredients on the card itself.
@@ -275,7 +275,7 @@ Mapped in §1.4: TTS for visual impairments, visual signals for hearing impairme
 
 * **Fitts' law** (p.46: *t = a + b log2(D/S + 1)*; p.45: "increase the area of the hot zone"): the hand cursor is less precise than a mouse, so every target is at least 56 px (`css/base.css:19`) and has 12 px of invisible padding, with the nearest centre winning (`js/pointer.js:19`). The most frequent target (Next) is the widest button.
 * **Absolute vs relative, direct vs indirect** (NUI pdf pp.5–6): the camera cursor is an *absolute, indirect* device — the palm position maps to a screen position.
-* **Control–display ratio** (NUI pdf pp.7–8: "a high control-display ratio allows greater precision. A low ratio allows more rapid operation and takes less space"): only the central part of the camera image (x 15–85 %, y 15–75 %) maps to the whole screen (`js/gesture_core.js:43`), so the user reaches the screen corners with small arm movements. Jitter is reduced with exponential smoothing, α = 0.35 (`js/gesture_core.js:42`, `js/gesture_core.js:218`). The cursor follows the palm centre rather than a fingertip, so closing the hand to grab does not move the cursor, and the grab selects where the cursor was 250 ms before the fist started (`js/gesture_core.js:51`, `js/gesture_core.js:259`).
+* **Control–display ratio** (NUI pdf pp.7–8: "a high control-display ratio allows greater precision. A low ratio allows more rapid operation and takes less space"): only the central part of the camera image (x 15–85 %, y 15–75 %) maps to the whole screen (`js/gesture_core.js:43`), so the user reaches the screen corners with small arm movements. Jitter is reduced with exponential smoothing, α = 0.35 (`js/gesture_core.js:42`, `js/gesture_core.js:298`). The cursor follows the palm centre rather than a fingertip, freezes the instant the fingers begin curling toward a fist (`curl < 0.84`, `js/gesture_core.js:49`) to prevent wrist dip from moving the cursor off-target, and fires grab at the pre-close anchor 160 ms before closing began (`js/gesture_core.js:54`, `js/gesture_core.js:323`).
 
 ### 4.9 Menu structure: Hick's law and depth vs breadth (Guidelines.pdf pp.7–12)
 
@@ -297,7 +297,7 @@ Hick's law (p.11, *t = k log2(N + 1)*) says choice time grows with the number of
 
 ### 4.13 Natural user interfaces: camera vs glove, recognition errors (NUI pdf pp.20–26; Introduction pdf pp.46–50)
 
-The lecture compares data gloves (accurate, but uncomfortable, hard to fit different hand sizes and expensive; NUI pdf p.21), pinch gloves (accurate for pinches but rough for joint angles; p.23) and camera-based tracking (pp.25–26). A cook cannot wear a glove in a wet kitchen, so we chose the camera approach with ml5.js handPose (Handpose.pdf pp.2–5; `js/gesture_engine.js:224`, `js/gesture_engine.js:311`). We reproduce the pinch-glove idea in software: thumb and index tips touching, then moving the hand up or down, changes the text size (`js/gesture_core.js:59`, `js/gesture_core.js:62`, `js/gesture_core.js:287`). Because camera and speech recognition make errors, the lecture states that recognition-based interfaces need "feedback facilities … due to recognition error" (Introduction pdf p.50); §3.6 is our answer.
+The lecture compares data gloves (accurate, but uncomfortable, hard to fit different hand sizes and expensive; NUI pdf p.21), pinch gloves (accurate for pinches but rough for joint angles; p.23) and camera-based tracking (pp.25–26). A cook cannot wear a glove in a wet kitchen, so we chose the camera approach with ml5.js handPose (Handpose.pdf pp.2–5; `js/gesture_engine.js:224`, `js/gesture_engine.js:311`). We reproduce the pinch-glove idea in software: thumb and index tips touching, then moving the hand up or down, changes the text size (`js/gesture_core.js:62`, `js/gesture_core.js:65`, `js/gesture_core.js:360`). Because camera and speech recognition make errors, the lecture states that recognition-based interfaces need "feedback facilities … due to recognition error" (Introduction pdf p.50); §3.6 is our answer.
 
 ### 4.14 What changed from the design report and why (evolution)
 
@@ -308,6 +308,7 @@ The lecture compares data gloves (accurate, but uncomfortable, hard to fit diffe
 | Round 2 (tag `V3`) | Three warm-palette options: Warm Classic Drawer, Warm Difficulty Workbench, Warm Kitchen Dock; difficulty, ingredients, timers, recovery + Undo | Teammates voted for **Warm Classic Drawer**. |
 | Locked (tag `V4`) | Single app; cleaner Focus page (one-row cues, left-aligned balanced text, duration emphasis, Repeat + Mute) | Final design described in this report. |
 | Dish photos (tag `V6`) | Real dish photographs replace the flat SVG drawings on Home and Overview; the SVG stays as an automatic fallback | Dishes are recognisable at a glance from across the kitchen; no broken image if a file is missing. |
+| Real-webcam calibration (tag `V7`) | Empirical tuning after live webcam trials: pre-close cursor freeze on grab, frontal pinch detection via non-pinch finger curl, 420 ms wind-up-tolerant swipe window, lock/pinch cursor ring cues | Eliminates cursor drift when closing a fist and makes pinch-zoom and horizontal swipes fire reliably on the first attempt. |
 
 ---
 
@@ -315,7 +316,7 @@ The lecture compares data gloves (accurate, but uncomfortable, hard to fit diffe
 
 ### 5.1 Architecture
 
-The prototype is a client-side web app (`index.html`, no server logic). All inputs become the same actions for one pure reducer (`js/state.js`), so the behaviour is identical for every modality and is unit-tested (77 tests, `node --test`).
+The prototype is a client-side web app (`index.html`, no server logic). All inputs become the same actions for one pure reducer (`js/state.js`), so the behaviour is identical for every modality and is unit-tested (82 tests, `node --test`).
 
 ```
 webcam ─► ml5 handPose (21 keypoints) ─► gesture_core: mirror, C-D region, EMA, grab / swipe / pinch ─┐
@@ -330,13 +331,13 @@ Libraries: p5.js 1.11.13 and ml5.js 1.4.0 are vendored (`vendor/VERSIONS.txt`); 
 
 ### 5.2 Gesture vocabulary
 
-| Gesture | Recognition rule (V4 defaults) | Meaning | Source |
+| Gesture | Recognition rule (V7 real-webcam calibrated defaults) | Meaning | Source |
 |---|---|---|---|
-| **Hand cursor** | palm centre, mirrored once; active region x 0.15–0.85, y 0.15–0.75 of the camera image; EMA α = 0.35 | point | `js/gesture_core.js:191`, `js/gesture_core.js:43`, `js/gesture_core.js:42` |
-| **Dwell** | cursor rests on a target 0.9 s (Ingredients 0.6 s); paused while a swipe or pinch is in progress | select | `js/gesture_core.js:317`, `js/pointer.js:122` |
-| **Grab** (closed fist) | fingertips curled (ratio < 0.72) incl. the index, held 220 ms; selects the target under the cursor 250 ms *before* the fist began | select instantly | `js/gesture_core.js:49`, `js/gesture_core.js:51`, `js/gesture_core.js:259` |
-| **Swipe left / right** | palm moves > 0.24 of the width within 280 ms, mostly horizontal (|dx| > 2.2 |dy|); 900 ms cooldown | next / previous step; right on Overview = Home | `js/gesture_core.js:53`–`js/gesture_core.js:56`, `js/gesture_core.js:236` |
-| **Pinch-and-move** | thumb and index tips together (< 0.35 palm size) for 150 ms, then move the hand up/down 6 % of the image height per step | text bigger / smaller (Focus) | `js/gesture_core.js:59`, `js/gesture_core.js:62`, `js/app.js:279` |
+| **Hand cursor** | palm centre, mirrored once; active region x 0.15–0.85, y 0.15–0.75 of the camera image; EMA α = 0.35 | point | `js/gesture_core.js:209`, `js/gesture_core.js:43`, `js/gesture_core.js:42` |
+| **Dwell** | cursor rests on a target 0.9 s (Ingredients 0.6 s); paused while a swipe, pinch, or fist-close freeze is in progress | select | `js/gesture_core.js:390`, `js/pointer.js:124` |
+| **Grab** (closed fist) | cursor freezes the moment fingers start curling (`curl < 0.84`) with a dark lock ring; full fist (`< 0.78`) held 140 ms activates the pre-close anchor 160 ms *before* closing began | select instantly | `js/gesture_core.js:49`, `js/gesture_core.js:51`, `js/gesture_core.js:54`, `js/gesture_core.js:323` |
+| **Swipe left / right** | palm moves > 0.18 of the width within 420 ms from the window extremum (absorbing natural wind-up), mostly horizontal (`|dx| > 1.5 |dy|`); 900 ms cooldown | next / previous step; right on Overview = Home | `js/gesture_core.js:56`–`js/gesture_core.js:59`, `js/gesture_core.js:255` |
+| **Pinch-and-move** | thumb and index tips together (< 0.45 palm size) for 90 ms while other fingers stay open (handles frontal 2D foreshortening), then move hand up/down 4.5 % of image height per step (green lock ring) | text bigger / smaller (Focus) | `js/gesture_core.js:62`, `js/gesture_core.js:65`, `js/gesture_core.js:360`, `js/app.js:279` |
 
 One hand is tracked (`maxHands: 1`, `js/gesture_engine.js:224`). Grab, swipe and pinch exclude each other, which prevents one movement from firing two commands.
 
@@ -487,27 +488,28 @@ Each row was checked by `tools/verify_docs.py`: the file exists, the line exists
 | `js/audio_feedback.js:17` | `FREQ_MAX = 660` | earcon ceiling |
 | `js/gesture_core.js:42` | `alpha: 0.35` | EMA |
 | `js/gesture_core.js:43` | `activeRegion: Object.freeze({ x0: 0.15, x1: 0.85, y0: 0.15, y1: 0.75 })` | C-D region |
-| `js/gesture_core.js:49` | `grabHoldMs: 220` | grab hold |
-| `js/gesture_core.js:51` | `grabLookbackMs: 250` | pre-close lookback |
-| `js/gesture_core.js:53` | `swipeWindowMs: 280` | swipe window |
-| `js/gesture_core.js:54` | `swipeMinDx: 0.24` | swipe distance |
-| `js/gesture_core.js:55` | `swipeAxisRatio: 2.2` | swipe axis |
-| `js/gesture_core.js:56` | `swipeCooldownMs: 900` | swipe cooldown |
-| `js/gesture_core.js:59` | `pinchEngageRatio: 0.35` | pinch engage |
-| `js/gesture_core.js:62` | `pinchMoveStep: 0.06` | pinch-and-move step |
-| `js/gesture_core.js:191` | `o.mirrorInput ? 1 - k.x / W` | single mirror |
-| `js/gesture_core.js:218` | `o.alpha * (tx - cursor.x)` | EMA update |
-| `js/gesture_core.js:236` | `Math.abs(dx) > o.swipeMinDx` | swipe test |
-| `js/gesture_core.js:259` | `cursorAt(fistSince - o.grabLookbackMs)` | grab position |
-| `js/gesture_core.js:287` | `type: 'pinch', dir: d > 0 ? 'up' : 'down'` | pinch event |
-| `js/gesture_core.js:317` | `createDwellTracker({ ms = 900 }` | dwell 0.9 s |
+| `js/gesture_core.js:49` | `grabFreezeRatio: 0.84` | pre-close cursor freeze |
+| `js/gesture_core.js:51` | `grabHoldMs: 140` | grab hold |
+| `js/gesture_core.js:54` | `grabLookbackMs: 160` | pre-close lookback |
+| `js/gesture_core.js:56` | `swipeWindowMs: 420` | swipe window |
+| `js/gesture_core.js:57` | `swipeMinDx: 0.18` | swipe distance |
+| `js/gesture_core.js:58` | `swipeAxisRatio: 1.5` | swipe axis |
+| `js/gesture_core.js:59` | `swipeCooldownMs: 900` | swipe cooldown |
+| `js/gesture_core.js:62` | `pinchEngageRatio: 0.45` | pinch engage |
+| `js/gesture_core.js:65` | `pinchMoveStep: 0.045` | pinch-and-move step |
+| `js/gesture_core.js:209` | `o.mirrorInput ? 1 - k.x / W` | single mirror |
+| `js/gesture_core.js:255` | `bestDx > o.swipeMinDx` | swipe test |
+| `js/gesture_core.js:298` | `o.alpha * (tx - cursor.x)` | EMA update |
+| `js/gesture_core.js:323` | `cursorAt((closeStartT ?? fistSince) - o.grabLookbackMs)` | grab position |
+| `js/gesture_core.js:360` | `type: 'pinch', dir: d > 0 ? 'up' : 'down'` | pinch event |
+| `js/gesture_core.js:390` | `createDwellTracker({ ms = 900 }` | dwell 0.9 s |
 | `js/gesture_engine.js:224` | `window.ml5.handPose({ flipped: false, maxHands: 1 })` | handPose |
 | `js/gesture_engine.js:311` | `model.detectStart(video, onResults)` | detectStart |
 | `js/pointer.js:19` | `const PAD = 12` | invisible padding |
 | `js/pointer.js:86` | `strokeDashoffset` | dwell ring |
 | `js/state.js:101` | `{ kind: 'cancelSpeech' }` | new step stops old speech |
 | `js/state.js:103` | `stepSpeech(recipe, index)` | new step is read aloud |
-| `js/pointer.js:122` | `Number(el.dataset.dwell) \|\| 900` | per-target dwell |
+| `js/pointer.js:124` | `Number(el.dataset.dwell) \|\| 900` | per-target dwell |
 | `js/app.js:30` | `FEEDBACK_WINDOW_MS = 5000` | 5 s Undo window |
 | `js/app.js:275` | `case 'grab': pointer.grab(ev)` | grab |
 | `js/app.js:277` | `dispatch({ type: 'SWIPE', dir: ev.dir }, source)` | swipe |
