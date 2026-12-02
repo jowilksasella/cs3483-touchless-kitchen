@@ -204,8 +204,9 @@ export function createView({ root, dispatch, helpers }) {
     const anyDone = ts.some((t) => t.done);
     const clock = first ? `<span class="v1-tz-clock" data-timer-clock="${esc(first.id)}">${esc(first.done ? tr('Done!') : formatClock(first.remainingMs))}</span>` : '';
     const count = ts.length > 1 ? `<span class="v1-tz-count">×${ts.length}</span>` : '';
+    // Closure: the panel cannot open (state.js guard) → disabled-not-hidden; selecting it explains why.
     return `<button class="btn v1-timer-zone${open ? ' is-active' : ''}${anyDone ? ' is-done' : ''}"${g('TOGGLE_TIMER_PANEL')}
-      aria-expanded="${open}" aria-label="${esc(tr('Timers'))}">${icon(open ? 'close' : anyDone ? 'bell' : 'timer')}<span>${esc(tr('Timers'))}</span>${clock}${count}</button>`;
+      aria-expanded="${open}" aria-label="${esc(tr('Timers'))}"${vm.completed ? ' aria-disabled="true"' : ''}>${icon(open ? 'close' : anyDone ? 'bell' : 'timer')}<span>${esc(tr('Timers'))}</span>${clock}${count}</button>`;
   }
 
   function focusTopBar(state, vm) {

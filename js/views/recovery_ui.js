@@ -116,7 +116,7 @@ export function timerRow(tm, { cls = '', minus = true } = {}) {
     : ctl('TIMER_ADJUST', { id: tm.id, deltaMs: 60000 }, '', t('+1 min'))
       + (minus ? ctl('TIMER_ADJUST', { id: tm.id, deltaMs: -60000 }, '', t('−1 min')) : '')
       + (tm.paused ? ctl('TIMER_RESUME', id, icon('play'), t('Resume')) : ctl('TIMER_PAUSE', id, icon('pause'), t('Pause')))
-      + ctl('TIMER_CHECK', null, icon('speaker'), t('Check'))
+      + ctl('TIMER_CHECK', { timerId: tm.id }, icon('speaker'), t('Check')) // this row's timer only
       + ctl('TIMER_CANCEL', id, icon('close'), t('Cancel'));
   return `<div class="rx-timer is-${st}${minus ? '' : ' rx-timer--4'} ${cls}" data-timer-row="${esc(tm.id)}">
     <div class="rx-timer-top"><span class="rx-timer-name">${icon(tm.done ? 'bell' : tm.paused ? 'pause' : 'timer')}${esc(label)}</span>

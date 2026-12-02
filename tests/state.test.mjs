@@ -556,3 +556,74 @@ test('purity: Round-2 actions never mutate and stay JSON-serialisable', () => {
   }
   assert.deepEqual([s.undoEntry, s.recovery, s.timersOpen], [null, null, false]);
 });
+// ------------------------------------------------------------------ V4 lock-in (#V4-1): guards + regression checks
+
+test('V4 timer panel guard: blocked on Closure (open / toggle), completion closes an open panel', () => {
+  let s = run(inFocus(), { type: 'OPEN_TIMER_PANEL' });
+  assert.equal(s.timersOpen, true);
+  s = run(s, ...Array.from({ length: 8 }, () => ({ type: 'NEXT_STEP' }))); // fried rice: 8 steps -> Closure
+  assert.equal(s.completed, true);
+  assert.equal(s.screen, SCREENS.FOCUS);
+  assert.equal(s.timersOpen, false, 'completing the recipe closes the panel');
+  for (const type of ['OPEN_TIMER_PANEL', 'TOGGLE_TIMER_PANEL']) {
+    const b = reduce(s, { type, now: T0 });
+    assert.equal(b.timersOpen, false, `${type} blocked on Closure`);
+    assert.equal(b.lastFeedback.kind, 'info');
+    assert.equal(b.lastFeedback.message, 'Recipe already complete. Say "Exit" to return to overview');
+    assert.equal(b.undoEntry, s.undoEntry, 'a blocked request records no undo entry');
+  }
+  assert.equal(reduce(s, { type: 'CLOSE_TIMER_PANEL' }).timersOpen, false);
+  // back to the last step (not completed) -> the panel opens again
+  const back = run(s, { type: 'PREV_STEP' }, { type: 'OPEN_TIMER_PANEL' });
+  assert.deepEqual([back.completed, back.timersOpen], [false, true]);
+  // outside Focus it is still refused
+  assert.equal(reduce(run(initialState(), { type: 'OPEN_RECIPE', id: 'curry' }), { type: 'TOGGLE_TIMER_PANEL' }).timersOpen, false);
+});
+
+test('V4 TIMER_CHECK: timerId = only that timer; omitted = all active; unknown id = hint', () => {
+  let s = withTimer(inFocus(), 300_000, 'Fried Rice · Step 3');
+  s = withTimer(s, 30_000, 'Rest', T0);
+  const all = reduce(s, { type: 'TIMER_CHECK', now: T0 + 1_000 });
+  assert.deepEqual(speaks(all), ['29 seconds left on Rest. 4 minutes 59 seconds left on Fried Rice · Step 3.']);
+  assert.equal(all.lastFeedback.message, 'Time left: 29 s — Rest; 4 min 59 s — Fried Rice · Step 3');
+  const one = reduce(s, { type: 'TIMER_CHECK', timerId: 't1', now: T0 + 1_000 });
+  assert.deepEqual(speaks(one), ['4 minutes 59 seconds left on Fried Rice · Step 3.']);
+  assert.equal(one.lastFeedback.message, 'Time left: 4 min 59 s — Fried Rice · Step 3');
+  assert.deepEqual(one.timers, s.timers, 'checking changes no timer');
+  const rest = reduce(s, { type: 'TIMER_CHECK', timerId: 't2', now: T0 + 1_000 });
+  assert.deepEqual(speaks(rest), ['29 seconds left on Rest.']);
+  const bad = reduce(s, { type: 'TIMER_CHECK', timerId: 'zz', now: T0 + 1_000 });
+  assert.equal(bad.lastFeedback.kind, 'info');
+  assert.equal(bad.lastFeedback.message, 'Timer not found');
+  assert.deepEqual(speaks(bad), []);
+  assert.deepEqual(bad.timers, s.timers);
+});
+
+test('V4 EXIT_FOCUS -> UNDO restores Focus, the exact step and a running timer with the right time left', () => {
+  let s = run(inFocus(), { type: 'NEXT_STEP' }, { type: 'NEXT_STEP' }, { type: 'NEXT_STEP' }); // step 4 (index 3)
+  s = withTimer(s, 120_000, 'Fried Rice · Step 4', T0);
+  s = reduce(s, { type: 'EXIT_FOCUS', now: T0 + 10_000 });
+  assert.equal(s.screen, SCREENS.OVERVIEW);
+  assert.equal(s.stepIndex, 0);
+  s = reduce(s, { type: 'UNDO', now: T0 + 25_000 });
+  assert.deepEqual([s.screen, s.stepIndex, s.completed], [SCREENS.FOCUS, 3, false]);
+  assert.equal(s.timers.length, 1);
+  const tm = derive(s, T0 + 30_000).activeTimers[0];
+  assert.deepEqual([tm.id, tm.done, tm.paused], ['t1', false, false]);
+  assert.equal(tm.remainingMs, 90_000, 'the timer kept running through exit + undo (120 s - 30 s)');
+  assert.deepEqual(speaks(s), ['Undone. Back to step 4.']);
+});
+
+test('V4 Focus swipe right at step 1 stays in Focus (repeatable); only EXIT_FOCUS leaves', () => {
+  let s = inFocus();
+  for (let i = 0; i < 3; i++) {
+    s = reduce(s, { type: 'SWIPE', dir: 'right', source: 'gesture', now: T0 + i });
+    assert.deepEqual([s.screen, s.stepIndex, s.completed], [SCREENS.FOCUS, 0, false]);
+    assert.equal(s.lastFeedback.kind, 'info');
+    assert.equal(s.lastFeedback.message, 'Already at step 1 — say "Exit" to return to overview');
+  }
+  // swipe right from step 2 = previous step, still Focus
+  s = run(s, { type: 'SWIPE', dir: 'left' }, { type: 'SWIPE', dir: 'right' });
+  assert.deepEqual([s.screen, s.stepIndex], [SCREENS.FOCUS, 0]);
+  assert.equal(reduce(s, { type: 'EXIT_FOCUS' }).screen, SCREENS.OVERVIEW);
+});

@@ -211,7 +211,7 @@ function nextStep(state, action) {
   if (state.stepIndex >= recipe.steps.length - 1) {
     const text = `Recipe complete. Enjoy your ${recipe.name}! Say "Exit" to return to the overview.`;
     const effects = [{ kind: 'cancelSpeech' }];
-    const next = { ...state, completed: true, ingredientsOpen: false };
+    const next = { ...state, completed: true, ingredientsOpen: false, timersOpen: false };
     if (!isMuted(state)) {
       effects.push({ kind: 'speak', text });
       next.tts = { ...state.tts, status: 'speaking' };
@@ -431,14 +431,17 @@ function timerAdjust(state, action) {
   return ok({ ...state, timers }, action, message);
 }
 
-/** Eyes-free status: speak every timer's time left. Changes no timer. */
+/** Eyes-free status: speak the time left of one timer (`timerId`) or, without it, of every timer. Changes no timer. */
 function timerCheck(state, action) {
   if (!state.timers.length) {
     const message = 'No active timers. Say "Set timer for 5 minutes".';
     const sp = withSpeech(state, message);
     return hint(sp.state, action, message, { sound: null, effects: sp.effects });
   }
-  const list = sortedTimers(state.timers, action.now);
+  const only = action.timerId ?? null;
+  const pool = only === null ? state.timers : state.timers.filter((t) => t.id === only);
+  if (!pool.length) return hint(state, action, 'Timer not found');
+  const list = sortedTimers(pool, action.now);
   const shown = list.map((t) => (t.done ? `done — ${t.label}` : `${formatDuration(t.remainingMs)}${t.paused ? ' (paused)' : ''} — ${t.label}`));
   const said = list.map((t) => (t.done
     ? `${t.label} is finished.`
@@ -450,6 +453,8 @@ function timerCheck(state, action) {
 function setTimerPanel(state, action, want) {
   if (state.screen !== SCREENS.FOCUS) return hint(state, action, 'The timer panel opens in cooking mode');
   const open = want === 'toggle' ? !state.timersOpen : want;
+  // Guard: the panel only opens while a step is shown (Focus and not completed). Closing is always allowed.
+  if (open && state.completed) return hint(state, action, 'Recipe already complete. Say "Exit" to return to overview');
   if (open === state.timersOpen) {
     return hint(state, action, open ? 'Timers already open' : 'Timers already closed', { sound: null });
   }
