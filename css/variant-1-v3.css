@@ -334,7 +334,8 @@ body.variant-1 .cursor-ring-bg { fill: rgba(255, 253, 249, .6); }
 .v1-next { justify-self: end; min-width: 180px; font-size: calc(var(--v1-fs) * 1.15) !important; }
 .v1-tts-group { display: flex; align-items: center; gap: 8px; }
 .v1-read { min-width: 150px; }
-.v1-tts-toggle { min-width: 120px; padding: 0 16px; color: var(--sub); }
+.v1-tts-toggle { min-width: 120px; padding: 0 16px; color: var(--ink); }
+.v1-tts-toggle .ico { color: var(--sub); }
 .v1-tts-toggle.is-active { color: var(--accent); border-color: var(--accent); }
 .v1-font-group { display: flex; align-items: center; gap: 8px; }
 .v1-font { min-width: 72px; font-weight: 700; }
