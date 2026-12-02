@@ -6,10 +6,10 @@
 //   pointer (dwell / grab)     │                                        └► sounds, TTS, localStorage
 //   mouse / touch / keyboard   ┘
 //
-// Variants only render: views are loaded from VARIANTS[n].view and receive
-// createView({root, dispatch, helpers}). Any element with [data-gesture] is a
-// target for mouse, touch, dwell and grab alike; the ONE delegated click
-// handler below turns it into an action. See HANDOFF ADR 17–19.
+// Single app (V4, HANDOFF ADR 34): the locked "Warm Classic Drawer" view is
+// mounted directly with createView({root, dispatch, helpers}). Any element with
+// [data-gesture] is a target for mouse, touch, dwell and grab alike; the ONE
+// delegated click handler below turns it into an action. See HANDOFF ADR 17–19.
 
 import { createStore, reduce, initialState, derive, SCREENS } from './state.js';
 import { createVoiceEngine, createTTS } from './voice_engine.js';
@@ -22,15 +22,7 @@ import {
   LANG_KEY, detectLang, setLang, getLang, htmlLang, t, trMsg, speechZh, localizeRecipe, localizeIngredient,
 } from './i18n.js';
 import { getRecipe } from './recipes.js';
-
-/** Variant registry. All three stylesheets are linked in app.html (each is
- *  scoped under .vN / body.variant-N), so switching is instant and in place:
- *  the store, timers and TTS keep running; only the view module is swapped. */
-export const VARIANTS = {
-  1: { n: 1, name: 'Warm Classic Drawer', short: 'Classic Drawer', view: './views/variant1_view.js' },
-  2: { n: 2, name: 'Warm Difficulty Workbench', short: 'Difficulty Workbench', view: './views/variant2_view.js' },
-  3: { n: 3, name: 'Warm Kitchen Dock', short: 'Kitchen Dock', view: './views/variant3_view.js' },
-};
+import { createView } from './views/variant1_view.js';
 
 const SAVED_KEY = 'touchlessKitchen.saved.v1';
 const TICK_MS = 250;
@@ -38,7 +30,7 @@ const TICK_MS = 250;
 export const FEEDBACK_WINDOW_MS = 5000;
 const params = new URLSearchParams(location.search);
 
-// ------------------------------------------------------------------ language (default zh; ?lang= / localStorage)
+// ------------------------------------------------------------------ language (default en; ?lang= / localStorage)
 function safeStorage() { try { return window.localStorage; } catch { return null; } }
 setLang(detectLang(location.search, safeStorage()));
 document.documentElement.lang = htmlLang();
@@ -47,7 +39,7 @@ document.documentElement.lang = htmlLang();
 const $ = (id) => document.getElementById(id);
 const body = document.body;
 
-/** Static app.html text marked data-i18n (innerHTML) / data-i18n-attr="aria-label" — the English original is the key. */
+/** Static index.html text marked data-i18n (innerHTML) / data-i18n-attr="aria-label" — the English original is the key. */
 function applyStatic() {
   for (const el of document.querySelectorAll('[data-i18n]')) {
     el.dataset.i18nEn ??= el.innerHTML.trim();
@@ -321,26 +313,7 @@ screenEl.addEventListener('click', (e) => {
 function appCommand(cmd, args) {
   switch (cmd) {
     case 'mic': toggleVoice(); break;
-    case 'variant': switchVariant(args.n); break;
-    case 'step': goToStep(args.index, pointer.activeSource ?? 'touch'); break;
-    default: note('app', `unknown app command ${cmd}`);
-  }
-}
-
-/** Jump to a step (V2 segmented progress bar) with the reducer's own NEXT/PREV
- *  actions, so every boundary rule and the "read the step" effect still apply. */
-function goToStep(index, source) {
-  const s0 = store.getState();
-  const vm = derive(s0);
-  if (s0.screen !== SCREENS.FOCUS || !vm.recipe || !Number.isInteger(index)) return;
-  const target = Math.max(0, Math.min(vm.stepCount - 1, index));
-  if (s0.completed) dispatch({ type: 'PREV_STEP' }, source);
-  let guard = 0;
-  while (store.getState().stepIndex !== target && guard++ < 32) {
-    dispatch({ type: store.getState().stepIndex < target ? 'NEXT_STEP' : 'PREV_STEP' }, source);
-  }
-  if (store.getState().stepIndex === target && !s0.completed && s0.stepIndex === target) {
-    dispatch({ type: 'TTS_REPEAT' }, source); // same segment = "read it again"
+    default: note('app', `unknown app command ${cmd}${args && Object.keys(args).length ? ` ${JSON.stringify(args)}` : ''}`);
   }
 }
 
@@ -368,14 +341,12 @@ function onFirstUserGesture() {
 window.addEventListener('pointerdown', onFirstUserGesture, { capture: true });
 window.addEventListener('keydown', onFirstUserGesture, { capture: true });
 
-// ------------------------------------------------------------------ variants + render
+// ------------------------------------------------------------------ view + render
 let view = null;
-let variant = VARIANTS[Number(params.get('variant'))] ?? VARIANTS[1];
-let loadToken = 0;
 
 const helpers = Object.freeze({
   ...baseHelpers,
-  get app() { return { ...appStatus, variant: variant.n }; },
+  get app() { return { ...appStatus }; },
 });
 
 /** derive() + language: views receive recipes/steps/ingredients already in the UI language
@@ -396,7 +367,7 @@ function vmFor(state) {
     stepIngredients: vm.stepIngredients.map((i) => localizeIngredient(vm.recipe, i)),
     visibleRecipes: vm.visibleRecipes.map(localizeRecipe),
     lang: getLang(),
-    app: { mic: appStatus.mic, camera: appStatus.camera, heard: appStatus.heard, heardInterim: appStatus.heardInterim, variant: variant.n },
+    app: { mic: appStatus.mic, camera: appStatus.camera, heard: appStatus.heard, heardInterim: appStatus.heardInterim },
   };
 }
 
@@ -411,67 +382,42 @@ function render() {
 }
 const rerender = () => render();
 
-async function switchVariant(n) {
-  const v = VARIANTS[Number(n)] ?? VARIANTS[1];
-  const token = ++loadToken;
-  let mod;
-  try {
-    mod = await import(v.view);
-  } catch (e) {
-    console.error('variant load failed', e);
-    return;
-  }
-  if (token !== loadToken) return;
+/** (Re)mount the view: a fresh instance resets its render cache (used at boot and on a language switch). */
+function mountView() {
   try { view?.destroy(); } catch (e) { console.error(e); }
   viewRoot.innerHTML = '';
-  variant = v;
-  for (const k of Object.keys(VARIANTS)) body.classList.remove(`variant-${k}`);
-  body.classList.add(`variant-${v.n}`);
-  view = mod.createView({ root: viewRoot, dispatch: (a) => dispatch(a, 'touch'), helpers, variant: v });
+  view = createView({ root: viewRoot, dispatch: (a) => dispatch(a, 'touch'), helpers });
   const p = new URLSearchParams(location.search);
-  p.set('variant', String(v.n));
+  p.delete('variant'); // legacy multi-variant links (app.html?variant=n) land here too
   p.set('lang', getLang());
   history.replaceState(null, '', `${location.pathname}?${p}`);
-  document.title = `${t('Touchless Kitchen')} — ${t(v.name)}`;
-  renderSwitcher();
+  document.title = t('Touchless Kitchen');
+  renderLangToggle();
   render();
   demo?.refresh?.();
 }
 
-function renderSwitcher() {
-  const sw = $('switcher');
-  const ns = Object.keys(VARIANTS).map(Number);
-  const i = ns.indexOf(variant.n);
-  const prev = ns[(i - 1 + ns.length) % ns.length];
-  const next = ns[(i + 1) % ns.length];
-  const lang = getLang();
-  sw.innerHTML = `<span class="sw-label">${esc(t('Design'))}</span>`
-    + `<button type="button" class="sw-step" data-variant="${prev}" title="${esc(t('Previous design'))}" aria-label="${esc(t('Previous design'))}">‹</button>`
-    + Object.values(VARIANTS).map((v) =>
-      `<button type="button" data-variant="${v.n}" aria-current="${v.n === variant.n}" title="${esc(t(v.name))} — key ${v.n}">`
-      + `<kbd>${v.n}</kbd>${esc(t(v.short))}</button>`).join('')
-    + `<button type="button" class="sw-step" data-variant="${next}" title="${esc(t('Next design'))}" aria-label="${esc(t('Next design'))}">›</button>`
-    + `<span class="sw-sep" aria-hidden="true"></span>`
-    + `<span class="sw-lang" role="group" aria-label="${esc(t('Language'))}">`
-    + `<button type="button" data-lang="zh" lang="zh-Hant" aria-pressed="${lang === 'zh'}">中文</button>`
-    + `<button type="button" data-lang="en" lang="en" aria-pressed="${lang === 'en'}">EN</button></span>`;
+/** Discreet EN / 中文 toggle in the side column (.dev-chrome: hidden in [C] clean mode). */
+const langToggle = $('lang-toggle');
+function renderLangToggle() {
+  for (const b of langToggle?.querySelectorAll('button[data-lang]') ?? []) {
+    b.setAttribute('aria-pressed', String(b.dataset.lang === getLang()));
+  }
 }
-$('switcher').addEventListener('click', (e) => {
-  const l = e.target.closest('button[data-lang]');
-  if (l) { setLanguage(l.dataset.lang); return; }
-  const b = e.target.closest('button[data-variant]');
-  if (b) switchVariant(b.dataset.variant);
+langToggle?.addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-lang]');
+  if (b) setLanguage(b.dataset.lang);
 });
 
-/** Switch UI language in place: store, timers, step and variant are kept; the view is rebuilt. */
-async function setLanguage(l) {
+/** Switch UI language in place: store, timers and step are kept; the view is rebuilt. */
+function setLanguage(l) {
   if (l === getLang()) return;
   setLang(l);
   try { safeStorage()?.setItem(LANG_KEY, getLang()); } catch { /* private mode */ }
   document.documentElement.lang = htmlLang();
   applyStatic();
   demo?.relabel?.();
-  await switchVariant(variant.n); // fresh view (resets its render cache) + switcher + URL + title
+  mountView(); // fresh view + toggle + URL + title
   updateChips();
   note('lang', getLang());
 }
@@ -533,21 +479,19 @@ const app = {
   simulateGesture,
   submitVoice: (text) => voice.submit(text),
   toggleVoice,
-  switchVariant,
   setLanguage,
   get lang() { return getLang(); },
   resetAll,
   startCamera: () => (gesture ? gesture.start() : startCamera()),
   stopCamera: () => gesture?.stop(),
-  get status() { return { ...appStatus, variant: variant.n, lang: getLang(), ttsSupported: tts.isSupported, ttsVoice: tts.voiceName, ttsZhVoice: tts.zhVoiceName, voiceSupported: voice.isSupported }; },
+  get status() { return { ...appStatus, lang: getLang(), ttsSupported: tts.isSupported, ttsVoice: tts.voiceName, ttsZhVoice: tts.zhVoiceName, voiceSupported: voice.isSupported }; },
   log,
   screenEl,
-  VARIANTS,
 };
 window.TK = app; // dev handle (console + automated checks)
 
 demo = initDemoControls(app);
 app.demo = demo;
-await switchVariant(variant.n);
+mountView();
 updateChips();
 startCamera();
