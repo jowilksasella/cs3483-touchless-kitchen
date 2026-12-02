@@ -194,7 +194,7 @@ export function createView({ root, dispatch, helpers }) {
         ${timersTray(vm, 1)}
       </div>
       <div class="v1-grid">${cards}${empty}</div>
-      ${bottomBar(vm, 'home', 'Point at a card, hold or grab')}
+      ${bottomBar(vm, 'home', 'Point and hold on a card to open')}
     </section>`;
   }
 

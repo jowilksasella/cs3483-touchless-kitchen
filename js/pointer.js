@@ -112,8 +112,6 @@ export function createPointer({ screenEl, cursorEl, onActivate, onGrabMiss } = {
     if (cursorEl) {
       cursorEl.hidden = false;
       cursorEl.style.transform = `translate(${px}px, ${py}px)`;
-      cursorEl.classList.toggle('is-closing', Boolean(cursor.closing));
-      cursorEl.classList.toggle('is-grabbing', Boolean(cursor.grabbing));
       cursorEl.classList.toggle('is-pinching', Boolean(cursor.pinching));
       cursorEl.classList.toggle('is-busy', Boolean(cursor.busy));
     }
@@ -121,7 +119,7 @@ export function createPointer({ screenEl, cursorEl, onActivate, onGrabMiss } = {
     const el = hitTest(px, py);
     setHover(el);
     const t = performance.now();
-    const ms = el ? Number(el.dataset.dwell) || 900 : 900;
+    const ms = el ? Number(el.dataset.dwell) || 800 : 800;
     for (const [k, tr] of trackers) if (k !== ms) tr.update(null, t);
     let progress = 0;
     if (el && !lock) {

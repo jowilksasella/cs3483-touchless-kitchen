@@ -173,7 +173,7 @@ export function formatDuration(ms) {
 }
 
 function homeHint(state) {
-  if (state.screen === SCREENS.HOME) return "Point at a recipe card and grab, or say \"Open fried rice\"";
+  if (state.screen === SCREENS.HOME) return "Point and hold on a recipe card, or say \"Open fried rice\"";
   if (state.screen === SCREENS.OVERVIEW) return "Say \"Start cooking\", or swipe right to go back";
   return "Say \"Next step\", \"Repeat\" or \"Exit\"";
 }
@@ -249,7 +249,7 @@ function swipe(state, action) {
     if (dir === 'right') return goHome(state, action);
     return hint(state, action, 'Swipe right to go back, or say "Start cooking"');
   }
-  return hint(state, action, 'Swipes work inside a recipe. Point at a card and grab to open it');
+  return hint(state, action, 'Swipes work inside a recipe. Point and hold on a card to open it');
 }
 
 function setSaved(state, action, want) {

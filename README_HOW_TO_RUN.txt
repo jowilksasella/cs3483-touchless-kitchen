@@ -21,10 +21,10 @@ A. Recommended: run it locally with Start_Demo.bat (webcam + microphone)
      The bar at the bottom of each screen lists the main commands; Chinese mode adds a short gloss.
    - Chinese mode reads steps with an installed Chinese voice (zh-HK > zh-TW > zh-CN) if available.
 4. Keys:
-   - [D]  developer / simulation console: simulated swipe / grab / pinch, typed voice commands
+   - [D]  developer / simulation console: simulated swipe / dwell-select / pinch, typed voice commands
           (same parser as the mic), guided walkthroughs 1-5, status, reset.
    - [C]  clean screenshot mode: hides the debug UI, the language toggle and the gesture legend.
-   - Arrow keys = swipe, Enter = grab, +/- = text size, V = voice on/off.
+   - Arrow keys = swipe, Enter = select hovered, +/- = text size, V = voice on/off.
    - No webcam or mic? Use [D]; the mouse and touch also work.
 
 B. Secondary option: GitHub Pages (no download)
@@ -47,10 +47,10 @@ A. 建議：用 Start_Demo.bat 在本機執行（可用網絡攝影機 + 咪高�
      "Set timer for 5 minutes"、"Undo"、"Exit"；每頁底部列出主要指令，中文模式附中文解釋。
    - 中文模式如電腦已安裝中文語音（粵語 zh-HK > 台灣 zh-TW > 普通話 zh-CN）會以中文朗讀。
 4. 按鍵：
-   - [D] 開發者／模擬控制台：模擬揮手／握拳／捏合、輸入語音指令（與咪高峰同一解析器）、
+   - [D] 開發者／模擬控制台：模擬揮手／停留選擇／捏合、輸入語音指令（與咪高峰同一解析器）、
          導覽示範 1-5、狀態、重設。
    - [C] 乾淨截圖模式：隱藏除錯介面、語言切換及手勢說明。
-   - 方向鍵 = 揮手，Enter = 握拳，+/- = 字體大小，V = 開關語音。
+   - 方向鍵 = 揮手，Enter = 選擇游標目標，+/- = 字體大小，V = 開關語音。
    - 沒有鏡頭或咪高峰？用 [D] 模擬面板；滑鼠及觸控亦可操作。
 
 B. 次選：GitHub Pages（毋須下載）

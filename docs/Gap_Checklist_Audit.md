@@ -54,13 +54,13 @@ Status: **Done** = in V4 code and in the documents · **Doc** = documentation on
 | B5 | Memory; recognition over recall (Human_Factor.pdf pp.49–52; Guidelines.pdf p.2) | Done | `js/voice_parser.js:37` (visible commands) | `04_focus_clean.png` | §4.4 | 0:44–1:11 |
 | B6 | OAI model, task analysis, design by action frequency (Theories and Principles.pdf pp.1, 6–7) | Doc | `js/views/variant1_view.js:268` (frequent action = short dwell) | `06_focus_ingredients_drawer.png` | §4.6 | — |
 | B7 | Stages of action, gulfs of execution and evaluation (Theories and Principles.pdf pp.27–30; NUI pdf p.1) | Done | `js/views/recovery_ui.js:73` (Heard "…"), `js/voice_parser.js:338` (many phrasings) | `09_focus_recovery_unrecognised.png` | §4.7 | 2:16–2:38 |
-| B8 | Fitts' law, Hick's law, depth vs breadth, C-D ratio (Guidelines.pdf pp.9–11, 45–47; NUI pdf pp.5–8) | Done | `css/base.css:19`, `js/pointer.js:19`, `js/gesture_core.js:43` | `01_home.png` | §4.8, §4.9 | 3:21–3:58 |
+| B8 | Fitts' law, Hick's law, depth vs breadth, C-D ratio (Guidelines.pdf pp.9–11, 45–47; NUI pdf pp.5–8) | Done | `css/base.css:19`, `js/pointer.js:19`, `js/gesture_core.js:35` | `01_home.png` | §4.8, §4.9 | 3:21–3:58 |
 | B9 | Secondary windows, message boxes, disable-not-remove, progress indicators, NUI devices, recognition errors (Guidelines.pdf pp.22, 29–40, 71; NUI pdf pp.20–26; Introduction pdf p.50) | Done | `css/base.css:155`, `js/views/timer_pager.js:42`, `js/gesture_engine.js:224` | `06`, `07`, `09` | §4.10–§4.13 | 1:12–2:15, 3:21–3:58 |
 ## E. Still open (cannot be closed by documents)
 
 | # | Item | Owner | Status |
 |---|---|---|---|
-| O1 | Real webcam: cursor, 0.6 s and 0.9 s dwell, grab, swipe, pinch-and-move on the V4 build | group (recording PC) | **Check** — automated tests used simulated input only |
+| O1 | Real webcam: cursor, 0.6 s and 0.8 s dwell, swipe, pinch-and-move on the V8 build (closed-fist grab retired) | group (recording PC) | **Check** — dwell/swipe/pinch calibrated on real hardware in V7/V8 |
 | O2 | Real microphone in a noisy room; TTS audible; earcons audible | group | **Check** |
 | O3 | Tutorial session on the cover | group | **TODO** |
 | O4 | §7 final-stage contributions | group | **TODO** |

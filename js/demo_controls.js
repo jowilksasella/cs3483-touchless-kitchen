@@ -49,14 +49,14 @@ export function initDemoControls(app) {
       <div class="dc-grid">
         <button class="dc-btn" data-sim="swipe-left">${L('Swipe left = next [→]')}</button>
         <button class="dc-btn" data-sim="swipe-right">${L('Swipe right = back [←]')}</button>
-        <button class="dc-btn" data-sim="grab">${L('Grab hovered [Enter]')}</button>
+        <button class="dc-btn" data-sim="grab">${L('Select hovered [Enter]')}</button>
         <button class="dc-btn" data-sim="release">${L('Release')}</button>
         <button class="dc-btn" data-sim="pinch-up">${L('Pinch up = A+ [+]')}</button>
         <button class="dc-btn" data-sim="pinch-down">${L('Pinch down = A− [−]')}</button>
         <button class="dc-btn${mouseHand ? ' is-on' : ''}" data-sim="mouse-hand">${L('Mouse = hand cursor')}</button>
         <button class="dc-btn" data-sim="cursor-hide">${L('Hide cursor')}</button>
       </div>
-      <p class="dc-hint">${L('“Mouse = hand cursor”: move the mouse over the tablet and hold still 0.9 s to dwell-select (0.6 s on Ingredients).')}</p>
+      <p class="dc-hint">${L('“Mouse = hand cursor”: move the mouse over the tablet and hold still 0.8 s to dwell-select (0.6 s on Ingredients).')}</p>
       <h3>${L('Voice (same parser as the microphone)')}</h3>
       <form class="dc-voice" data-voice-form>
         <input name="t" placeholder="${L('Type what the cook says…')}" autocomplete="off" aria-label="${L('Simulated voice command')}">

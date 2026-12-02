@@ -41,7 +41,7 @@ and I can also say "Search curry".
 9
 00:00:37,500 --> 00:00:42,500
 Now I point at Fried Rice
-and close my hand to grab it.
+and hold still to open it.
 
 10
 00:00:44,500 --> 00:00:49,000
@@ -117,7 +117,7 @@ remove a minute, pause, check, cancel.
 
 25
 00:01:55,500 --> 00:02:00,000
-I grab "+1 min", then "Pause".
+I hold on "+1 min", then "Pause".
 
 26
 00:02:00,000 --> 00:02:05,000
@@ -131,7 +131,7 @@ and says which timer finished.
 
 28
 00:02:11,000 --> 00:02:15,000
-One grab on "Dismiss" clears it.
+Holding "Dismiss" clears it.
 
 29
 00:02:16,000 --> 00:02:20,500
@@ -155,7 +155,7 @@ and three likely commands.
 
 33
 00:02:34,500 --> 00:02:38,500
-I grab number two, "Check timer".
+I hold on number two, "Check timer".
 
 34
 00:02:39,500 --> 00:02:44,500

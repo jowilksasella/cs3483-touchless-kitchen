@@ -209,7 +209,7 @@ export async function createGestureEngine({ container, onEvent, onStatus, opts =
         const m = lastMetrics;
         const c = lastCursor;
         p.text(m ? `curl ${m.curl.toFixed(2)} oth ${m.other.toFixed(2)} pin ${m.pinch.toFixed(2)} ${m.pinchPose ? 'P' : '-'}` : 'no hand', 6, 9);
-        p.text(c ? `cur ${c.x.toFixed(2)},${c.y.toFixed(2)} ${c.closing ? 'LOCK' : ''} ${c.grabbing ? 'GRAB' : ''} ${c.pinching ? 'PINCH' : ''} ${c.busy && !c.closing && !c.pinching ? 'SWIPE' : ''}` : '', 6, 24);
+        p.text(c ? `cur ${c.x.toFixed(2)},${c.y.toFixed(2)} ${c.pinching ? 'PINCH' : ''} ${c.busy && !c.pinching ? 'SWIPE' : ''}` : '', 6, 24);
       }
     };
   }

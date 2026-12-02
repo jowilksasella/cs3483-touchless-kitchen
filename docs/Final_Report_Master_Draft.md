@@ -43,7 +43,7 @@ The lecture classifies users as novice or first-time users, knowledgeable interm
 |---|---|---|
 | **Novice or first-time users** (p.33) | Small vocabulary of familiar terms; restricted set of actions; informative feedback and constructive, specific error messages; tutorials. | A "Say" row on every screen lists only 4–6 commands for that screen (`js/voice_parser.js:37`, `js/voice_parser.js:41`); unrecognised speech produces a specific message plus 2–3 executable suggestions (`js/voice_parser.js:437`); guided walkthroughs exist in the demo panel. |
 | **Knowledgeable intermittent users** (p.34) | Recognition rather than recall; orderly structure; meaningful messages; consistent sequence of actions. | Commands are always visible (recognition); a fixed 3-level structure; the same bottom bar shows feedback in the same place on every screen; the same command works by hand, voice or mouse. |
-| **Expert frequent users** (p.35) | Rapid response; brief, non-distracting feedback; actions with few selections. | One-utterance commands with parameters ("Set timer for 5 minutes", "Add 1 minute"); swipes to change step; a one-grab "Start 5 min timer" chip on steps that have a time (`js/views/variant1_view.js:340`); feedback is a single line that disappears after 5 s (`js/app.js:30`). |
+| **Expert frequent users** (p.35) | Rapid response; brief, non-distracting feedback; actions with few selections. | One-utterance commands with parameters ("Set timer for 5 minutes", "Add 1 minute"); swipes to change step; a one-hold "Start 5 min timer" chip on steps that have a time (`js/views/variant1_view.js:340`); feedback is a single line that disappears after 5 s (`js/app.js:30`). |
 
 ### 1.4 Perceptual, cognitive and physical diversity (Human_Factor.pdf pp.23–56)
 
@@ -59,7 +59,7 @@ The lecture classifies users as novice or first-time users, knowledgeable interm
 
 | Constraint | Consequence for the design |
 |---|---|
-| Hands wet, oily or holding utensils | No touch required: hand cursor, grab, dwell, swipe, pinch, or voice. |
+| Hands wet, oily or holding utensils | No touch required: hand cursor (dwell), swipe, pinch, or voice. |
 | Device 1–2 m away on a counter, landscape tablet or laptop | Large step text with zoom; a few large targets per screen; no small icons without labels. |
 | Noise (fan, frying, tap) | Voice is backed up by gestures and by visual feedback; the "Heard …" chip shows what the recogniser received. |
 | Attention split between pan and screen | One step per screen; speech output; eyes-free timer check. |
@@ -105,24 +105,24 @@ The Ingredients drawer (left) and the Timers panel (right) are **modeless second
 
 ### 2.4 Screen-transition × modality matrix
 
-All four input channels drive the same reducer actions, so each transition has the same result whichever modality is used. Mouse and touch go through one delegated click handler (`js/app.js:305`); hand grab and dwell activate the same `[data-gesture]` targets (`js/app.js:275`, `js/pointer.js:124`); swipes and pinches are translated in `js/app.js:277` and `js/app.js:279`.
+All four input channels drive the same reducer actions, so each transition has the same result whichever modality is used. Mouse and touch go through one delegated click handler (`js/app.js:305`); hand hover-and-dwell activates the same `[data-gesture]` targets (`js/pointer.js:122`); swipes and pinches are translated in `js/app.js:277` and `js/app.js:279`.
 
 | Transition | Hand gesture | Voice (examples) | Mouse / touch | Keyboard (presenter) |
 |---|---|---|---|---|
-| Home → Overview | point at a card and dwell 0.9 s or grab (`js/views/variant1_view.js:167`) | "Open fried rice"; "Open egg" → pick one (`js/voice_parser.js:300`) | click card | — |
-| Home filter / Saved | grab a pill (`js/views/variant1_view.js:160`) | "Easy recipes" (`js/voice_parser.js:276`), "Saved recipes" (`js/voice_parser.js:271`) | click pill | — |
+| Home → Overview | point at a card and dwell 0.8 s (`js/views/variant1_view.js:167`) | "Open fried rice"; "Open egg" → pick one (`js/voice_parser.js:300`) | click card | — |
+| Home filter / Saved | dwell 0.8 s on a pill (`js/views/variant1_view.js:160`) | "Easy recipes" (`js/voice_parser.js:276`), "Saved recipes" (`js/voice_parser.js:271`) | click pill | — |
 | Home search | — | "Search curry" (`js/voice_parser.js:281`) | type in the search box (`js/views/variant1_view.js:183`) | typing |
 | Overview → Home | swipe right | "Back", "Go home" (`js/voice_parser.js:513`) | Back button | ← (`js/demo_controls.js:232`) |
-| Overview → Focus | grab "Start cooking" | "Start cooking" (`js/voice_parser.js:310`) | click | — |
-| Focus: next step | swipe left, grab Next (`js/views/variant1_view.js:369`) | "Next step" (`js/voice_parser.js:338`) | click Next | → (`js/demo_controls.js:231`) |
-| Focus: previous step | swipe right, grab Prev | "Go back", "Previous step" (`js/voice_parser.js:339`) | click Prev | ← |
-| Focus → Overview | grab Exit only (`js/views/variant1_view.js:267`) | "Exit" (`js/voice_parser.js:320`) | click Exit | — |
-| Focus: text size | pinch and move up/down (`js/app.js:279`); grab A−/A+ | "Bigger", "Smaller" (`js/voice_parser.js:251`, `js/voice_parser.js:253`) | click A−/A+ | — |
-| Ingredients drawer | dwell 0.6 s on Ingredients (`js/views/variant1_view.js:268`) or grab | "Ingredients", "Close ingredients" (`js/voice_parser.js:335`) | click | — |
-| Timers panel | grab Timers | "Open timers" (`js/voice_parser.js:420`) | click | — |
-| Last step → Closure | grab Finish | "Next step" | click | → |
-| Recovery option | dwell or grab an option | "first", "second", a label, "Confirm", "No" (`js/voice_parser.js:385`, `js/voice_parser.js:381`) | click | — |
-| Undo last command | grab the Undo button | "Undo", "Cancel that", "Wrong command" (`js/voice_parser.js:394`) | click | — |
+| Overview → Focus | dwell 0.8 s on "Start cooking" | "Start cooking" (`js/voice_parser.js:310`) | click | — |
+| Focus: next step | swipe left, or dwell Next (`js/views/variant1_view.js:369`) | "Next step" (`js/voice_parser.js:338`) | click Next | → (`js/demo_controls.js:231`) |
+| Focus: previous step | swipe right, or dwell Prev | "Go back", "Previous step" (`js/voice_parser.js:339`) | click Prev | ← |
+| Focus → Overview | dwell Exit only (`js/views/variant1_view.js:267`) | "Exit" (`js/voice_parser.js:320`) | click Exit | — |
+| Focus: text size | pinch and move up/down (`js/app.js:279`); dwell A−/A+ | "Bigger", "Smaller" (`js/voice_parser.js:251`, `js/voice_parser.js:253`) | click A−/A+ | — |
+| Ingredients drawer | dwell 0.6 s on Ingredients (`js/views/variant1_view.js:268`) | "Ingredients", "Close ingredients" (`js/voice_parser.js:335`) | click | — |
+| Timers panel | dwell 0.8 s on Timers | "Open timers" (`js/voice_parser.js:420`) | click | — |
+| Last step → Closure | dwell Finish | "Next step" | click | → |
+| Recovery option | dwell an option | "first", "second", a label, "Confirm", "No" (`js/voice_parser.js:385`, `js/voice_parser.js:381`) | click | — |
+| Undo last command | dwell the Undo button | "Undo", "Cancel that", "Wrong command" (`js/voice_parser.js:394`) | click | — |
 
 Presenter keys `D` (developer panel) and `C` (clean recording mode) are in `js/demo_controls.js:228` and `js/demo_controls.js:229`.
 
@@ -166,7 +166,7 @@ Screenshots are from tag `V4`, except Figures 1, 2, 3 and 11, which were re-capt
 Three levels of ingredient detail are available without leaving the step:
 
 1. **Always on the card (zero actions).** The step card footer lists "Ingredients for this step" with quantities (e.g. "Cooked rice 2 bowls").
-2. **Full list on demand (one action, modeless).** The Ingredients button sits permanently in the top bar. Holding the hand cursor on it for **0.6 s** (shorter than the normal 0.9 s, because it is a frequent, harmless action; `js/views/variant1_view.js:268`, default at `js/pointer.js:124`), grabbing it, or saying "Ingredients" opens a drawer from the left. The drawer highlights the items this step needs (`js/views/variant1_view.js:289`) and the step stays readable beside it. "Close" or "Close ingredients" hides it again.
+2. **Full list on demand (one action, modeless).** The Ingredients button sits permanently in the top bar. Holding the hand cursor on it for **0.6 s** (shorter than the normal 0.8 s, because it is a frequent, harmless action; `js/views/variant1_view.js:268`, default at `js/pointer.js:122`) or saying "Ingredients" opens a drawer from the left. The drawer highlights the items this step needs (`js/views/variant1_view.js:289`) and the step stays readable beside it. "Close" or "Close ingredients" hides it again.
 3. **Eyes-free (voice/TTS).** "Read ingredients" — a button in the drawer (`js/views/variant1_view.js:295`) or the spoken command (`js/voice_parser.js:424`) — reads only this step's ingredients with quantities (`js/state.js:467`). On the Overview the same command reads the whole list (`js/views/variant1_view.js:233`).
 
 The lecture's QuickTime case study warns that hiding controls in a drawer is a problem when "users may prefer some of the controls … to be always available" (Introduction to Multimodal Interface Design.pdf p.19). We therefore keep the drawer's *trigger* always visible and keep this step's ingredients on the card itself.
@@ -178,7 +178,7 @@ The lecture's QuickTime case study warns that hiding controls in a drawer is a p
 
 | Timer task | Hand | Voice | Feedback |
 |---|---|---|---|
-| Start | grab "Start 5 min timer" on the step card (`js/views/variant1_view.js:340`) or New 1/3/5 min (`js/views/recovery_ui.js:131`) | "Set timer for 5 minutes" (`js/voice_parser.js:354`); "Set timer" alone uses the step's suggested time | earcon + "✓ …" line + Undo |
+| Start | dwell "Start 5 min timer" on the step card (`js/views/variant1_view.js:340`) or New 1/3/5 min (`js/views/recovery_ui.js:131`) | "Set timer for 5 minutes" (`js/voice_parser.js:354`); "Set timer" alone uses the step's suggested time | earcon + "✓ …" line + Undo |
 | Add / remove time | +1 min / −1 min on the row (`js/views/recovery_ui.js:116`, `js/views/recovery_ui.js:117`) | "Add 1 minute" / "Take off 1 minute" (`js/voice_parser.js:408`, `js/voice_parser.js:414`) | never below 10 s (`js/state.js:418`, `js/state.js:20`) |
 | Pause / resume | Pause ⇄ Resume (`js/views/recovery_ui.js:118`) | "Pause timer" / "Resume timer" (`js/voice_parser.js:323`, `js/voice_parser.js:324`) | row turns dashed + "Paused" |
 | Check without looking | Check on one row (speaks that timer only, `js/views/recovery_ui.js:119`) | "Check timer" / "How much time is left" (`js/voice_parser.js:418`) | spoken "4 minutes 50 seconds left on …" (`js/state.js:448`) |
@@ -192,7 +192,7 @@ Timers keep running on every screen (a periodic tick, `js/app.js:427`), and the 
 Prof. Wong asked how users recover *beyond* audio-visual confirmation. The lecture notes that recognition-based interfaces need "feedback facilities … due to recognition error" (Introduction to Multimodal Interface Design.pdf p.50). We distinguish two failure types and add a third layer for risky commands.
 
 ![Unrecognised](../screenshots/v4/09_focus_recovery_unrecognised.png)
-*Figure 9 — Layer 1, unrecognised command. The recogniser heard "timmy". The dashed recovery box states what was heard and why it failed ("Heard "timmy" · Not understood"), asks "Did you mean…?", and offers three executable commands chosen from the words heard (timer-like → "Set timer for 5 minutes", "Check timer", "Add 1 minute"; `js/voice_parser.js:450`–`js/voice_parser.js:453`) plus Cancel. Options can be chosen by grab, dwell, saying the label, or saying "first/second/third".*
+*Figure 9 — Layer 1, unrecognised command. The recogniser heard "timmy". The dashed recovery box states what was heard and why it failed ("Heard "timmy" · Not understood"), asks "Did you mean…?", and offers three executable commands chosen from the words heard (timer-like → "Set timer for 5 minutes", "Check timer", "Add 1 minute"; `js/voice_parser.js:450`–`js/voice_parser.js:453`) plus Cancel. Options can be chosen by dwell, saying the label, or saying "first/second/third".*
 
 ![Undo bar](../screenshots/v4/08_focus_undo_bar.png)
 *Figure 8 — Layer 2, a command that was recognised but was not what the user meant (here an accidental "next step"). The bottom bar shows "✓ Step 4 of 8" with a black "Undo: Next step" button and a 5-second countdown bar (`js/app.js:30`, `js/views/recovery_ui.js:55`).*
@@ -205,9 +205,9 @@ Prof. Wong asked how users recover *beyond* audio-visual confirmation. The lectu
 
 | Layer | Failure | What the user sees / hears | How to recover | Source |
 |---|---|---|---|---|
-| 1 | **Unrecognised** (no command matched) | error earcon; dashed box: Heard "…", the reason, "Did you mean…?" with 2–3 commands; nothing changes | grab/dwell/say an option, or Cancel / "No" | `js/voice_parser.js:363`, `js/voice_parser.js:437`, `js/views/recovery_ui.js:73` |
+| 1 | **Unrecognised** (no command matched) | error earcon; dashed box: Heard "…", the reason, "Did you mean…?" with 2–3 commands; nothing changes | dwell/say an option, or Cancel / "No" | `js/voice_parser.js:363`, `js/voice_parser.js:437`, `js/views/recovery_ui.js:73` |
 | 1b | **Ambiguous** ("open egg") | "Multiple dishes match …" + up to three dishes | pick one, or "No" | `js/voice_parser.js:300`, `js/state.js:609` |
-| 2 | **Incorrectly interpreted** (valid command, wrong intent: accidental swipe, misheard "next", wrong filter) | ✓ line + **Undo: <what happened>** for 5 s | "Undo", "Cancel that", "Wrong command", or grab Undo — works at any time, not only within the 5 s | `js/voice_parser.js:394`, `js/state.js:574` |
+| 2 | **Incorrectly interpreted** (valid command, wrong intent: accidental swipe, misheard "next", wrong filter) | ✓ line + **Undo: <what happened>** for 5 s | "Undo", "Cancel that", "Wrong command", or dwell Undo — works at any time, not only within the 5 s | `js/voice_parser.js:394`, `js/state.js:574` |
 | 3 | **High-risk** (cancel ≥ 2 timers) | confirm box + spoken question | "Confirm" / "No" | `js/state.js:387` |
 | 0 | **Boundary** (swipe right on step 1) | hint, no change | "Exit" if leaving was intended | `js/state.js:229` |
 
@@ -275,7 +275,7 @@ Mapped in §1.4: TTS for visual impairments, visual signals for hearing impairme
 
 * **Fitts' law** (p.46: *t = a + b log2(D/S + 1)*; p.45: "increase the area of the hot zone"): the hand cursor is less precise than a mouse, so every target is at least 56 px (`css/base.css:19`) and has 12 px of invisible padding, with the nearest centre winning (`js/pointer.js:19`). The most frequent target (Next) is the widest button.
 * **Absolute vs relative, direct vs indirect** (NUI pdf pp.5–6): the camera cursor is an *absolute, indirect* device — the palm position maps to a screen position.
-* **Control–display ratio** (NUI pdf pp.7–8: "a high control-display ratio allows greater precision. A low ratio allows more rapid operation and takes less space"): only the central part of the camera image (x 15–85 %, y 15–75 %) maps to the whole screen (`js/gesture_core.js:43`), so the user reaches the screen corners with small arm movements. Jitter is reduced with exponential smoothing, α = 0.35 (`js/gesture_core.js:42`, `js/gesture_core.js:298`). The cursor follows the palm centre rather than a fingertip, freezes the instant the fingers begin curling toward a fist (`curl < 0.84`, `js/gesture_core.js:49`) to prevent wrist dip from moving the cursor off-target, and fires grab at the pre-close anchor 160 ms before closing began (`js/gesture_core.js:54`, `js/gesture_core.js:323`).
+* **Control–display ratio** (NUI pdf pp.7–8: "a high control-display ratio allows greater precision. A low ratio allows more rapid operation and takes less space"): only the central part of the camera image (x 15–85 %, y 15–75 %) maps to the whole screen (`js/gesture_core.js:35`), so the user reaches the screen corners with small arm movements. Jitter is reduced with exponential smoothing, α = 0.35 (`js/gesture_core.js:34`, `js/gesture_core.js:201`). The cursor follows the palm centre rather than a fingertip, so relaxed hand posture stays steady while hovering to dwell-select (`js/gesture_core.js:285`, `js/pointer.js:122`).
 
 ### 4.9 Menu structure: Hick's law and depth vs breadth (Guidelines.pdf pp.7–12)
 
@@ -297,18 +297,18 @@ Hick's law (p.11, *t = k log2(N + 1)*) says choice time grows with the number of
 
 ### 4.13 Natural user interfaces: camera vs glove, recognition errors (NUI pdf pp.20–26; Introduction pdf pp.46–50)
 
-The lecture compares data gloves (accurate, but uncomfortable, hard to fit different hand sizes and expensive; NUI pdf p.21), pinch gloves (accurate for pinches but rough for joint angles; p.23) and camera-based tracking (pp.25–26). A cook cannot wear a glove in a wet kitchen, so we chose the camera approach with ml5.js handPose (Handpose.pdf pp.2–5; `js/gesture_engine.js:224`, `js/gesture_engine.js:311`). We reproduce the pinch-glove idea in software: thumb and index tips touching, then moving the hand up or down, changes the text size (`js/gesture_core.js:62`, `js/gesture_core.js:65`, `js/gesture_core.js:360`). Because camera and speech recognition make errors, the lecture states that recognition-based interfaces need "feedback facilities … due to recognition error" (Introduction pdf p.50); §3.6 is our answer.
+The lecture compares data gloves (accurate, but uncomfortable, hard to fit different hand sizes and expensive; NUI pdf p.21), pinch gloves (accurate for pinches but rough for joint angles; p.23) and camera-based tracking (pp.25–26). A cook cannot wear a glove in a wet kitchen, so we chose the camera approach with ml5.js handPose (Handpose.pdf pp.2–5; `js/gesture_engine.js:224`, `js/gesture_engine.js:311`). We reproduce the pinch-glove idea in software: thumb and index tips touching, then moving the hand up or down, changes the text size (`js/gesture_core.js:49`, `js/gesture_core.js:52`, `js/gesture_core.js:255`). Because camera and speech recognition make errors, the lecture states that recognition-based interfaces need "feedback facilities … due to recognition error" (Introduction pdf p.50); §3.6 is our answer.
 
 ### 4.14 What changed from the design report and why (evolution)
 
 | Stage | Artefact | Key decision |
 |---|---|---|
 | Design report (6 Nov) | Wireframes A1–A4 (Design A, card-centric Focus Mode) vs B1–B2 (split screen) | Design A chosen: hierarchical Home → Overview → Focus with swipe between step cards. |
-| Round 1 (tags `V1`, `V2`, `V2.1`) | Working prototype of Design A, then three structural variants; real-webcam feedback fixed in `V2.1` (single mirror, pinch-and-move zoom, palm cursor, pre-close grab) | Gestures made robust; voice grammar and TTS working. |
+| Round 1 (tags `V1`, `V2`, `V2.1`) | Working prototype of Design A, then three structural variants; real-webcam feedback fixed in `V2.1` (single mirror, pinch-and-move zoom, palm cursor) | Gestures made robust; voice grammar and TTS working. |
 | Round 2 (tag `V3`) | Three warm-palette options: Warm Classic Drawer, Warm Difficulty Workbench, Warm Kitchen Dock; difficulty, ingredients, timers, recovery + Undo | Teammates voted for **Warm Classic Drawer**. |
 | Locked (tag `V4`) | Single app; cleaner Focus page (one-row cues, left-aligned balanced text, duration emphasis, Repeat + Mute) | Final design described in this report. |
 | Dish photos (tag `V6`) | Real dish photographs replace the flat SVG drawings on Home and Overview; the SVG stays as an automatic fallback | Dishes are recognisable at a glance from across the kitchen; no broken image if a file is missing. |
-| Real-webcam calibration (tag `V7`) | Empirical tuning after live webcam trials: pre-close cursor freeze on grab, frontal pinch detection via non-pinch finger curl, 420 ms wind-up-tolerant swipe window, lock/pinch cursor ring cues | Eliminates cursor drift when closing a fist and makes pinch-zoom and horizontal swipes fire reliably on the first attempt. |
+| Real-webcam calibration & grab retirement (tags `V7`, `V8`) | Live webcam trials showed frontal 2D foreshortening broke index-reach pinch, 280 ms swipe window was too tight at 15 FPS, and closing a fist caused wrist dip + fingertip self-occlusion | Replaced closed-fist grab with snappy **Hover-and-Dwell (0.8 s / 0.6 s Ingredients)** + Voice (closed fist kept solely as an anti-false-trigger guard); upgraded frontal pinch via non-pinch finger curl (`otherFingersCurl`) and 420 ms wind-up-tolerant swipes. |
 
 ---
 
@@ -316,14 +316,14 @@ The lecture compares data gloves (accurate, but uncomfortable, hard to fit diffe
 
 ### 5.1 Architecture
 
-The prototype is a client-side web app (`index.html`, no server logic). All inputs become the same actions for one pure reducer (`js/state.js`), so the behaviour is identical for every modality and is unit-tested (82 tests, `node --test`).
+The prototype is a client-side web app (`index.html`, no server logic). All inputs become the same actions for one pure reducer (`js/state.js`), so the behaviour is identical for every modality and is unit-tested (77 tests, `node --test`).
 
 ```
-webcam ─► ml5 handPose (21 keypoints) ─► gesture_core: mirror, C-D region, EMA, grab / swipe / pinch ─┐
-                                         pointer: hit-test + dwell (0.9 s / 0.6 s) + grab ───────────┤
-microphone ─► Web Speech API (en-US, continuous) ─► voice_parser: grammar + suggestions ────────────┼─► reduce(state, action) ─► view render
-mouse / touch / keys ─► one delegated click handler; ←/→ simulate swipes ───────────────────────────┘          │
-                                                                    effects ◄─────────────────────────────────┘
+webcam ─► ml5 handPose (21 keypoints) ─► gesture_core: mirror, C-D region, EMA, swipe / pinch ───────┐
+                                         pointer: hit-test + hover-dwell (0.8 s / 0.6 s) ────────────┤
+microphone ─► Web Speech API (en-US, continuous) ─► voice_parser: grammar + suggestions ─────────────┼─► reduce(state, action) ─► view render
+mouse / touch / keys ─► one delegated click handler; ←/→ simulate swipes ────────────────────────────┘          │
+                                                                    effects ◄───────────────────────────────────┘
                                           earcons (Web Audio, 260–660 Hz) · SpeechSynthesis TTS · localStorage (Saved)
 ```
 
@@ -331,15 +331,14 @@ Libraries: p5.js 1.11.13 and ml5.js 1.4.0 are vendored (`vendor/VERSIONS.txt`); 
 
 ### 5.2 Gesture vocabulary
 
-| Gesture | Recognition rule (V7 real-webcam calibrated defaults) | Meaning | Source |
+| Gesture | Recognition rule (V8 real-webcam calibrated defaults) | Meaning | Source |
 |---|---|---|---|
-| **Hand cursor** | palm centre, mirrored once; active region x 0.15–0.85, y 0.15–0.75 of the camera image; EMA α = 0.35 | point | `js/gesture_core.js:209`, `js/gesture_core.js:43`, `js/gesture_core.js:42` |
-| **Dwell** | cursor rests on a target 0.9 s (Ingredients 0.6 s); paused while a swipe, pinch, or fist-close freeze is in progress | select | `js/gesture_core.js:390`, `js/pointer.js:124` |
-| **Grab** (closed fist) | cursor freezes the moment fingers start curling (`curl < 0.84`) with a dark lock ring; full fist (`< 0.78`) held 140 ms activates the pre-close anchor 160 ms *before* closing began | select instantly | `js/gesture_core.js:49`, `js/gesture_core.js:51`, `js/gesture_core.js:54`, `js/gesture_core.js:323` |
-| **Swipe left / right** | palm moves > 0.18 of the width within 420 ms from the window extremum (absorbing natural wind-up), mostly horizontal (`|dx| > 1.5 |dy|`); 900 ms cooldown | next / previous step; right on Overview = Home | `js/gesture_core.js:56`–`js/gesture_core.js:59`, `js/gesture_core.js:255` |
-| **Pinch-and-move** | thumb and index tips together (< 0.45 palm size) for 90 ms while other fingers stay open (handles frontal 2D foreshortening), then move hand up/down 4.5 % of image height per step (green lock ring) | text bigger / smaller (Focus) | `js/gesture_core.js:62`, `js/gesture_core.js:65`, `js/gesture_core.js:360`, `js/app.js:279` |
+| **Hand cursor** | palm centre, mirrored once; active region x 0.15–0.85, y 0.15–0.75 of the camera image; EMA α = 0.35 | point | `js/gesture_core.js:173`, `js/gesture_core.js:35`, `js/gesture_core.js:34` |
+| **Hover & Dwell** (replaces closed-fist grab) | cursor rests on a target 0.8 s (Ingredients hot zone 0.6 s) with a filling orange ring + Midas-touch lock guard; paused while swiping or pinching | select hands-free | `js/gesture_core.js:285`, `js/pointer.js:122` |
+| **Swipe left / right** | palm moves > 0.18 of the width within 420 ms from the window extremum (absorbing natural wind-up), mostly horizontal (`|dx| > 1.5 |dy|`); 900 ms cooldown; closed fist guarded (`< 0.78`) | next / previous step; right on Overview = Home | `js/gesture_core.js:43`–`js/gesture_core.js:46`, `js/gesture_core.js:39`, `js/gesture_core.js:227` |
+| **Pinch-and-move** | thumb and index tips together (< 0.45 palm size) for 90 ms while other fingers stay open (handles frontal 2D foreshortening), then move hand up/down 4.5 % of image height per step (green lock ring) | text bigger / smaller (Focus) | `js/gesture_core.js:49`, `js/gesture_core.js:52`, `js/gesture_core.js:255`, `js/app.js:279` |
 
-One hand is tracked (`maxHands: 1`, `js/gesture_engine.js:224`). Grab, swipe and pinch exclude each other, which prevents one movement from firing two commands.
+One hand is tracked (`maxHands: 1`, `js/gesture_engine.js:224`). Dwell, swipe and pinch exclude each other, and a closed fist is explicitly ignored as a guard so casual hand movements while holding utensils never misfire.
 
 ### 5.3 Voice grammar (Web Speech API, en-US, continuous, auto-restart)
 
@@ -362,7 +361,7 @@ Output modalities: SpeechSynthesis reads steps, ingredients, timer status and qu
 ### 5.4 Three-layer recovery (summary)
 
 1. **Unrecognised → suggest.** Never guess; show Heard "…" + reason + 2–3 context-aware commands (`js/voice_parser.js:437`), selectable by any modality.
-2. **Misinterpreted → undo.** Every state-changing command can be undone by one word or one grab; the 5-second Undo button names what will be undone (`js/views/variant1_view.js:107`).
+2. **Misinterpreted → undo.** Every state-changing command can be undone by one word or one dwell; the 5-second Undo button names what will be undone (`js/views/variant1_view.js:107`).
 3. **High-risk → confirm.** Cancelling two or more timers asks first; "No" changes nothing ("Cancelled — nothing changed", `js/state.js:648`).
 
 ### 5.5 Cross-modality fallback and synergy
@@ -486,32 +485,28 @@ Each row was checked by `tools/verify_docs.py`: the file exists, the line exists
 | `js/audio_feedback.js:4` | `older adults lose high-frequency hearing first` | earcon rationale |
 | `js/audio_feedback.js:16` | `FREQ_MIN = 260` | earcon floor |
 | `js/audio_feedback.js:17` | `FREQ_MAX = 660` | earcon ceiling |
-| `js/gesture_core.js:42` | `alpha: 0.35` | EMA |
-| `js/gesture_core.js:43` | `activeRegion: Object.freeze({ x0: 0.15, x1: 0.85, y0: 0.15, y1: 0.75 })` | C-D region |
-| `js/gesture_core.js:49` | `grabFreezeRatio: 0.84` | pre-close cursor freeze |
-| `js/gesture_core.js:51` | `grabHoldMs: 140` | grab hold |
-| `js/gesture_core.js:54` | `grabLookbackMs: 160` | pre-close lookback |
-| `js/gesture_core.js:56` | `swipeWindowMs: 420` | swipe window |
-| `js/gesture_core.js:57` | `swipeMinDx: 0.18` | swipe distance |
-| `js/gesture_core.js:58` | `swipeAxisRatio: 1.5` | swipe axis |
-| `js/gesture_core.js:59` | `swipeCooldownMs: 900` | swipe cooldown |
-| `js/gesture_core.js:62` | `pinchEngageRatio: 0.45` | pinch engage |
-| `js/gesture_core.js:65` | `pinchMoveStep: 0.045` | pinch-and-move step |
-| `js/gesture_core.js:209` | `o.mirrorInput ? 1 - k.x / W` | single mirror |
-| `js/gesture_core.js:255` | `bestDx > o.swipeMinDx` | swipe test |
-| `js/gesture_core.js:298` | `o.alpha * (tx - cursor.x)` | EMA update |
-| `js/gesture_core.js:323` | `cursorAt((closeStartT ?? fistSince) - o.grabLookbackMs)` | grab position |
-| `js/gesture_core.js:360` | `type: 'pinch', dir: d > 0 ? 'up' : 'down'` | pinch event |
-| `js/gesture_core.js:390` | `createDwellTracker({ ms = 900 }` | dwell 0.9 s |
+| `js/gesture_core.js:34` | `alpha: 0.35` | EMA |
+| `js/gesture_core.js:35` | `activeRegion: Object.freeze({ x0: 0.15, x1: 0.85, y0: 0.15, y1: 0.75 })` | C-D region |
+| `js/gesture_core.js:39` | `fistCurlRatio: 0.78` | fist guard (grab retired V8) |
+| `js/gesture_core.js:43` | `swipeWindowMs: 420` | swipe window |
+| `js/gesture_core.js:44` | `swipeMinDx: 0.18` | swipe distance |
+| `js/gesture_core.js:45` | `swipeAxisRatio: 1.5` | swipe axis |
+| `js/gesture_core.js:46` | `swipeCooldownMs: 900` | swipe cooldown |
+| `js/gesture_core.js:49` | `pinchEngageRatio: 0.45` | pinch engage |
+| `js/gesture_core.js:52` | `pinchMoveStep: 0.045` | pinch-and-move step |
+| `js/gesture_core.js:173` | `o.mirrorInput ? 1 - k.x / W` | single mirror |
+| `js/gesture_core.js:201` | `o.alpha * (tx - cursor.x)` | EMA update |
+| `js/gesture_core.js:227` | `bestDx > o.swipeMinDx` | swipe test |
+| `js/gesture_core.js:255` | `type: 'pinch', dir: d > 0 ? 'up' : 'down'` | pinch event |
+| `js/gesture_core.js:285` | `createDwellTracker({ ms = 800 }` | dwell 0.8 s |
 | `js/gesture_engine.js:224` | `window.ml5.handPose({ flipped: false, maxHands: 1 })` | handPose |
 | `js/gesture_engine.js:311` | `model.detectStart(video, onResults)` | detectStart |
 | `js/pointer.js:19` | `const PAD = 12` | invisible padding |
 | `js/pointer.js:86` | `strokeDashoffset` | dwell ring |
 | `js/state.js:101` | `{ kind: 'cancelSpeech' }` | new step stops old speech |
 | `js/state.js:103` | `stepSpeech(recipe, index)` | new step is read aloud |
-| `js/pointer.js:124` | `Number(el.dataset.dwell) \|\| 900` | per-target dwell |
+| `js/pointer.js:122` | `Number(el.dataset.dwell) \|\| 800` | per-target dwell |
 | `js/app.js:30` | `FEEDBACK_WINDOW_MS = 5000` | 5 s Undo window |
-| `js/app.js:275` | `case 'grab': pointer.grab(ev)` | grab |
 | `js/app.js:277` | `dispatch({ type: 'SWIPE', dir: ev.dir }, source)` | swipe |
 | `js/app.js:279` | `'FONT_UP' : 'FONT_DOWN'` | pinch → text size |
 | `js/app.js:305` | `screenEl.addEventListener('click'` | mouse / touch |

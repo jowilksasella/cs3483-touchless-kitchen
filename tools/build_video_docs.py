@@ -11,13 +11,13 @@ ROW|Intro (items 2–5)|[LIVE] Title card 2 s, then the app on Home (`index.html
 C|4.0|0.5|Hi, we are Group 1. This is the // Touchless Kitchen Interface.
 C|5.0|0|It is a recipe app you control // with your hand and your voice,
 C|5.0|0|so you never touch the screen // with wet or oily hands.
-ROW|Item 2 structure · Item 3 Home (Fig. 1–2)|[LIVE] Home. Say "Easy recipes" (3 cards stay). Say "Saved recipes", then "Show all". Say "Search curry", then "Clear search". Move the hand cursor to Fried Rice and close the fist (grab). [D] backup: type the phrases in the D-panel voice box; arrow/grab buttons for gestures.|"3 levels: Home → Overview → Focus" · "Filters: All / Easy / Medium / Hard / Saved" · "●○○ + word = colour-blind safe (Human_Factor p.29)"
+ROW|Item 2 structure · Item 3 Home (Fig. 1–2)|[LIVE] Home. Say "Easy recipes" (3 cards stay). Say "Saved recipes", then "Show all". Say "Search curry", then "Clear search". Point the hand cursor at Fried Rice and hold still 0.8 s (dwell ring fills). [D] backup: type the phrases in the D-panel voice box; arrow/select buttons for gestures.|"3 levels: Home → Overview → Focus" · "Filters: All / Easy / Medium / Hard / Saved" · "●○○ + word = colour-blind safe (Human_Factor p.29)"
 C|4.5|0.5|The app has only three levels: Home, // Recipe Overview, and the cooking page.
 C|4.0|0|On Home, eight recipes sit // in a four-by-two grid.
 C|4.5|0|I say "Easy recipes", and only // the three easy dishes stay.
 C|5.0|0|Each badge shows dots and a word, // so it works without colour.
 C|4.5|0|Saved recipes have their own filter, // and I can also say "Search curry".
-C|5.0|0|Now I point at Fried Rice // and close my hand to grab it.
+C|5.0|0|Now I point at Fried Rice // and hold still to open it.
 ROW|Item 3 Overview + Focus (Fig. 3–5)|[LIVE] Overview of Fried Rice. Say "Save" (button turns to Saved), say "Start cooking". Focus step 1: point out the large left-aligned text. Go to step 3 with two swipes left. Pinch thumb + index and move the hand up twice (text grows to 140 %), then say "Smaller". [D] backup: type "bigger" / "smaller".|"One step per screen" · "Left-aligned text: eye movement (Human_Factor p.44)" · "Pinch-and-move = text size 85–160 %"
 C|4.5|2.0|The Overview lists the ingredients // and every step.
 C|4.0|0|I say "Save", then "Start cooking".
@@ -25,27 +25,27 @@ C|5.0|0|Cooking mode shows one step at a time, // in large, left-aligned text.
 C|4.0|0|Times like "5 minutes" // are highlighted.
 C|5.0|0|I'm standing back, so I pinch // and move my hand up. The text grows.
 C|4.0|0|Saying "Smaller" brings it back.
-ROW|Item 3.4 ingredients during a step (Prof. Wong comment 1) (Fig. 6)|[LIVE] Focus step 3. Hold the hand cursor still on "Ingredients" (0.6 s dwell ring fills) → drawer opens, "Cooked rice" highlighted. Say "Read ingredients" (TTS reads only this step's ingredient with its quantity). Say "Close ingredients". [D] backup: D-panel dwell/grab simulation.|"Professor's question 1: ingredients during a step" · "Modeless drawer: step stays visible (Guidelines p.32)" · "Eyes-free: Read ingredients (TTS)"
+ROW|Item 3.4 ingredients during a step (Prof. Wong comment 1) (Fig. 6)|[LIVE] Focus step 3. Hold the hand cursor still on "Ingredients" (0.6 s dwell ring fills) → drawer opens, "Cooked rice" highlighted. Say "Read ingredients" (TTS reads only this step's ingredient with its quantity). Say "Close ingredients". [D] backup: D-panel dwell/select simulation.|"Professor's question 1: ingredients during a step" · "Modeless drawer: step stays visible (Guidelines p.32)" · "Eyes-free: Read ingredients (TTS)"
 C|4.5|1.5|Our professor asked how users check // ingredients during a step.
 C|5.0|0|I hold my hand on "Ingredients" // for just over half a second.
 C|5.0|0|A drawer opens on the left, and this // step's items are highlighted.
 C|4.0|0|The step itself stays on screen.
 C|5.0|0|With my eyes on the pan, I say // "Read ingredients",
 C|4.5|0|and it reads only what // this step needs.
-ROW|Item 3.5 timers during a step (Prof. Wong comment 1) (Fig. 7)|[LIVE] Say "Set timer for 5 minutes", then "Open timers". Grab "+1 min" on that row (5:00 → about 6:00), then grab "Pause". Say "Check timer" (TTS: "… left on …, paused"). **Cut** to a 10-second timer started before the take ("Set timer for 10 seconds") ringing: row flashes, chime + "Timer finished for …"; grab "Dismiss". [D] backup: walkthrough ③ (10-second voice timer).|"Timer lifecycle: start · +1 min · pause · check · alarm · dismiss" · "Modeless panel (Guidelines p.32)" · "Every sound has a visual twin (Human_Factor p.54)"
+ROW|Item 3.5 timers during a step (Prof. Wong comment 1) (Fig. 7)|[LIVE] Say "Set timer for 5 minutes", then "Open timers". Hold on "+1 min" on that row (0.8 s dwell: 5:00 → about 6:00), then hold on "Pause". Say "Check timer" (TTS: "… left on …, paused"). **Cut** to a 10-second timer started before the take ("Set timer for 10 seconds") ringing: row flashes, chime + "Timer finished for …"; hold on "Dismiss". [D] backup: walkthrough ③ (10-second voice timer).|"Timer lifecycle: start · +1 min · pause · check · alarm · dismiss" · "Modeless panel (Guidelines p.32)" · "Every sound has a visual twin (Human_Factor p.54)"
 C|4.0|1.0|Timers work the same way. // I say "Set timer for 5 minutes".
 C|5.0|0|"Open timers" shows the panel on the right, // again without hiding the step.
 C|5.0|0|Each timer has big buttons: add or // remove a minute, pause, check, cancel.
-C|4.5|0|I grab "+1 min", then "Pause".
+C|4.5|0|I hold on "+1 min", then "Pause".
 C|5.0|0|Without looking, I say "Check timer", // and it tells me the time left.
 C|5.0|1.0|When a timer ends, it chimes, flashes, // and says which timer finished.
-C|4.0|0|One grab on "Dismiss" clears it.
-ROW|Item 3.6 + 5.4 recovery (Prof. Wong comment 2) (Fig. 8–11)|[LIVE] Before this shot: 2 timers active (the paused 5 min timer + "New 3 min"). Say "timmy" → recovery box (Heard "timmy" · Not understood + 3 options) → grab option 2 "Check timer". Swipe left by "accident" (step 3 → 4) → say "Undo" (back to step 3, timers keep running). Say "Cancel all timers" → confirm box → say "No". Swipe right twice to step 1, swipe right again → hint "Already at step 1". Cut to Home: say "Open egg" → pick-one box → say "No". [D] backup: walkthrough ④ (Undo, Did you mean, confirm) and typed "timmy".|"Layer 1: unrecognised → Heard + reason + Did you mean" · "Layer 2: wrong intent → Undo (Shneiderman #6)" · "Layer 3: risky → confirm (Shneiderman #5)" · "Swipe right never leaves cooking; only Exit"
+C|4.0|0|Holding "Dismiss" clears it.
+ROW|Item 3.6 + 5.4 recovery (Prof. Wong comment 2) (Fig. 8–11)|[LIVE] Before this shot: 2 timers active (the paused 5 min timer + "New 3 min"). Say "timmy" → recovery box (Heard "timmy" · Not understood + 3 options) → hold on option 2 "Check timer". Swipe left by "accident" (step 3 → 4) → say "Undo" (back to step 3, timers keep running). Say "Cancel all timers" → confirm box → say "No". Swipe right twice to step 1, swipe right again → hint "Already at step 1". Cut to Home: say "Open egg" → pick-one box → say "No". [D] backup: walkthrough ④ (Undo, Did you mean, confirm) and typed "timmy".|"Layer 1: unrecognised → Heard + reason + Did you mean" · "Layer 2: wrong intent → Undo (Shneiderman #6)" · "Layer 3: risky → confirm (Shneiderman #5)" · "Swipe right never leaves cooking; only Exit"
 C|4.5|1.0|Next, mistakes. Speech and gesture // recognition are never perfect,
 C|4.0|0|so we built three layers // of recovery.
 C|5.0|0|If the app hears something // like "timmy", it doesn't guess.
 C|5.0|0|It shows what it heard, why it failed, // and three likely commands.
-C|4.0|0|I grab number two, "Check timer".
+C|4.0|0|I hold on number two, "Check timer".
 C|5.0|1.0|If a command is understood but wrong, // like this accidental swipe,
 C|4.5|0|I just say "Undo". // The previous step comes back,
 C|4.5|0|and my timers keep running // without a jump.
@@ -68,7 +68,7 @@ C|4.5|1.0|Hand and voice cover each other.
 C|5.0|0|When the fan is loud, // I swipe left for the next step.
 C|5.0|0|When both hands hold a pan, // I say "Repeat" to hear it again.
 C|5.0|0|A mouse, touch screen or arrow keys // also work as a backup.
-ROW|Item 3 Closure (Fig. 12) + outro|[LIVE] Swipe left to the last step and grab "Finish" → "Recipe complete" (closure). Say "Exit" → Overview. End card: group number, member names, "Thank you".|"Closure: beginning, middle, end (Shneiderman #4)" · End card: Group 1 · CHEUNG HIU YING · CHUNG YUK YING · LAM YIN LOK · LEE CHUN KIT
+ROW|Item 3 Closure (Fig. 12) + outro|[LIVE] Swipe left to the last step and hold on "Finish" (0.8 s dwell) → "Recipe complete" (closure). Say "Exit" → Overview. End card: group number, member names, "Thank you".|"Closure: beginning, middle, end (Shneiderman #4)" · End card: Group 1 · CHEUNG HIU YING · CHUNG YUK YING · LAM YIN LOK · LEE CHUN KIT
 C|4.5|2.0|On the last step, "Finish" // shows "Recipe complete",
 C|5.0|0|with clear next actions. // "Exit" takes us back to the Overview.
 C|4.5|0|Hand, voice and a safety net // for mistakes:
@@ -120,7 +120,7 @@ head = f'''# Video Demonstration Script (≤ 5 min) — Touchless Kitchen Interf
 
 1. Run the app as in `README_HOW_TO_RUN.txt` (`Start_Demo.bat`, Chrome). Allow camera and microphone. English UI (`EN`).
 2. Press **C** for clean recording mode (hides the developer panel and the language toggle). Keep **D** (demo panel) ready only for backup shots marked [D].
-3. Check the status bar before you start: Camera and Mic must no longer say "off", the hand skeleton must appear in the camera preview, and "Voice: on". Do one test phrase ("Next step") and check that "Heard: …" shows it; do one grab.
+3. Check the status bar before you start: Camera and Mic must no longer say "off", the hand skeleton must appear in the camera preview, and "Voice: on". Do one test phrase ("Next step") and check that "Heard: …" shows it; hold the cursor on a card for 0.8 s to confirm dwell selection.
 4. Prepare for the recovery scene: 2 timers must be active. Prepare a separate 10-second timer take for the alarm.
 5. Record narration in a quiet room (voice-over), or live; burn in `Video_Demo_Captions.srt` or upload it as a caption track in the editor.
 6. Every action marked [LIVE] **needs the real webcam and microphone** and has **not** been verified on real hardware by the automated tests (see the checklist in `HANDOFF.md`). If a live gesture fails twice, use the [D] backup for that shot and keep the narration unchanged.

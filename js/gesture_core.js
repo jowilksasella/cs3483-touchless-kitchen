@@ -5,32 +5,24 @@
 // Output: an array of events (often just one 'cursor' event):
 //   { type:'cursor', x, y, visible, busy, grabbing, pinching, t }  every frame, x/y in 0..1 screen space
 //   { type:'hand',   present, t }                          on change (absence debounced by lostMs)
-//   { type:'grab', x, y, t } / { type:'release', t }       closed fist (edge-triggered) / reopened;
-//                                                           x/y = cursor BEFORE the hand started closing
-//   { type:'swipe',  dir:'left'|'right', t }               fast horizontal palm motion
+//   { type:'swipe',  dir:'left'|'right', t }               horizontal palm motion (420 ms window, wind-up tolerant)
 //   { type:'pinch',  dir:'up'|'down', ratio, t }           thumb + index tips held together, then the
 //                                                           hand moved UP (bigger) or DOWN (smaller)
 //
-// Cursor anchor (2026-11-29 real-webcam fix): the cursor follows the PALM CENTRE
-// (mean of wrist + the four finger MCPs: kp 0,5,9,13,17), not the index tip. Closing
-// a fist or pinching moves the fingertips a lot but the palm centre barely moves, so the
-// cursor no longer jumps away from the target the user wanted to grab. While a pinch is
-// engaged the cursor is frozen (and busy, so dwell pauses).
+// Selection (V8 empirical refinement): closed-fist "grab" was retired after live webcam
+// trials showed hand-closing wrist dip and landmark self-occlusion caused high miss rates.
+// Hands-free selection uses Hover-and-Dwell (0.8 s general, 0.6 s Ingredients hot zone,
+// handled in pointer.js via createDwellTracker) plus Voice commands for instant selection.
+// A closed fist is recognised only as a guard so casual fist motion never false-triggers
+// swipe or pinch.
 //
-// Fist vs pinch are made mutually exclusive by the INDEX TIP: a fist needs the index tip
-// curled onto the palm (dist(kp8,kp9)/palm < indexCurledRatio); a pinch needs it away from
-// the palm and touching the thumb tip. Other fingers may be curled or extended in a pinch.
+// Cursor anchor: the cursor follows the PALM CENTRE (mean of wrist + the four finger MCPs:
+// kp 0,5,9,13,17), not the index tip. While a pinch is engaged the cursor is frozen (and
+// busy, so dwell pauses).
 //
-// Coordinates: keypoints are expected ALREADY MIRRORED (ml5.handPose({flipped:true})
-// on a createCapture(VIDEO,{flipped:true})), i.e. "as the user sees themself".
-// Pass opts.mirrorInput=true if you feed raw, un-mirrored camera keypoints.
-// All posture thresholds are ratios divided by palmSize = dist(kp0, kp9), so they
-// do not depend on how far the hand is from the camera.
-//
-// Busy flag: while a swipe motion is building (palm moved > swipeBusyFrac of the
-// swipe distance inside the window) or during the post-swipe cooldown, `busy` is
-// true on cursor events, grab is not allowed to fire and pinch is frozen.
-// The UI must pause dwell timers while busy (createDwellTracker accepts {paused}).
+// Coordinates: keypoints are expected ALREADY MIRRORED unless opts.mirrorInput=true is
+// passed (the browser engine passes raw keypoints with mirrorInput:true). All posture
+// thresholds are ratios divided by palmSize = dist(kp0, kp9), so they are scale-invariant.
 
 // MediaPipe hand landmark indices
 export const KP = Object.freeze({
@@ -43,15 +35,10 @@ export const DEFAULT_GESTURE_OPTS = Object.freeze({
   activeRegion: Object.freeze({ x0: 0.15, x1: 0.85, y0: 0.15, y1: 0.75 }), // C-D ratio sub-rectangle
   lostMs: 300, // hand counted as gone after this long without detections
   mirrorInput: false,
-  // grab (pre-close cursor freeze prevents wrist dip from drifting off target)
-  grabRatio: 0.78, // mean dist(tips 8,12,16,20 -> kp9) / palmSize below this = fist
-  openRatio: 0.88, // must rise above this to re-arm (hysteresis)
-  grabFreezeRatio: 0.84, // freeze cursor the moment fingers begin curling toward a fist
-  grabFreezeMaxMs: 650, // auto-unfreeze if user rests half-bent without finishing a fist
-  grabHoldMs: 140, // hold fist this long before firing grab
-  indexCurledRatio: 0.62, // dist(index tip, kp9) / palmSize below this = index curled for fist
+  // fist guard (closed-fist grab retired in V8; guard prevents fist drag / false pinch)
+  fistCurlRatio: 0.78, // mean dist(tips 8,12,16,20 -> kp9) / palmSize below this = fist
+  indexCurledRatio: 0.62, // dist(index tip, kp9) / palmSize below this = index curled
   otherFingersFistRatio: 0.75, // mean dist(tips 12,16,20 -> kp9) / palmSize below this = non-pinch fingers curled
-  grabLookbackMs: 160, // grab anchors cursor this long BEFORE hand began closing
   // swipe (calibrated for 12-20 FPS real webcams + natural elbow-pivot arcs)
   swipeWindowMs: 420,
   swipeMinDx: 0.18, // fraction of viewport width
@@ -143,17 +130,9 @@ export function createGestureCore(userOpts = {}) {
   let lastSeen = -Infinity;
   let present = false;
   let cursor = null; // {x,y} smoothed, clamped
-  // grab
-  let armed = false; // becomes true once an open hand has been seen
-  let grabbing = false;
-  let closing = false; // hand started curling toward fist -> cursor frozen on grabAnchor
-  let closeStartT = null;
-  let grabAnchor = null; // frozen {x,y} captured right before fingers began curling
-  let fistSince = null;
   // swipe
   let win = []; // [{t,x,y}]
   let cooldownUntil = -Infinity;
-  let history = []; // [{t,x,y}] recent cursor positions (for pre-close anchor lookback)
   // pinch
   let touchSince = null; // tips touching since
   let pinching = false; // engaged
@@ -162,26 +141,11 @@ export function createGestureCore(userOpts = {}) {
 
   const toScreen = (nx, ny) => ({ x: (nx - R.x0) / (R.x1 - R.x0), y: (ny - R.y0) / (R.y1 - R.y0) });
 
-  function resetHandState(events, t) {
-    if (grabbing) events.push({ type: 'release', t });
-    grabbing = false;
-    closing = false;
-    closeStartT = null;
-    grabAnchor = null;
-    armed = false;
-    fistSince = null;
+  function resetHandState() {
     win = [];
-    history = [];
     touchSince = null;
     pinching = false;
     anchorY = null;
-  }
-
-  /** Cursor position `ms` before time t (oldest sample if history is shorter). */
-  function cursorAt(t) {
-    let best = history[0];
-    for (const h of history) { if (h.t <= t) best = h; else break; }
-    return best ?? cursor;
   }
 
   function update(frame) {
@@ -195,11 +159,11 @@ export function createGestureCore(userOpts = {}) {
       const gone = t - lastSeen > o.lostMs;
       if (gone && present) {
         present = false;
-        resetHandState(events, t);
+        resetHandState();
         events.push({ type: 'hand', present: false, t });
         cursor = null;
       }
-      events.push({ type: 'cursor', x: cursor?.x ?? 0.5, y: cursor?.y ?? 0.5, visible: !gone && cursor != null, busy: false, closing: false, grabbing, pinching, t });
+      events.push({ type: 'cursor', x: cursor?.x ?? 0.5, y: cursor?.y ?? 0.5, visible: !gone && cursor != null, busy: false, grabbing: false, pinching, t });
       return events;
     }
 
@@ -217,17 +181,25 @@ export function createGestureCore(userOpts = {}) {
       events.push({ type: 'hand', present: true, t });
     }
 
-    // ---- posture
+    // ---- posture (closed fist only guards against false swipe/pinch; never freezes cursor or emits grab)
     const curl = curlRatio(pk);
     const otherCurl = otherFingersCurl(pk);
     const reach = indexReach(pk);
     const indexCurled = reach < o.indexCurledRatio;
-    const isFist = curl < o.grabRatio && otherCurl < o.otherFingersFistRatio && indexCurled;
-    const isOpen = curl > o.openRatio;
+    const isFist = curl < o.fistCurlRatio && otherCurl < o.otherFingersFistRatio && indexCurled;
     const pr = pinchRatio(pk);
     const pinchSafe = otherCurl >= o.otherFingersFistRatio || !indexCurled;
     const touching = pinchSafe && pr < o.pinchEngageRatio;
     const pinchOpen = !pinchSafe || pr > o.pinchReleaseRatio;
+
+    // ---- cursor (palm centre), EMA + clamp; frozen only while a pinch is engaged
+    if (!pinching || !cursor) {
+      const pc = palmCentre(nk);
+      const c = toScreen(pc.x, pc.y);
+      const tx = constrain(c.x, 0, 1);
+      const ty = constrain(c.y, 0, 1);
+      cursor = cursor ? { x: cursor.x + o.alpha * (tx - cursor.x), y: cursor.y + o.alpha * (ty - cursor.y) } : { x: tx, y: ty };
+    }
 
     // ---- swipe (palm centre kp9, unclamped screen space; extremum inside window absorbs natural wind-up)
     const palm = toScreen(nk[KP.MIDDLE_MCP].x, nk[KP.MIDDLE_MCP].y);
@@ -252,99 +224,22 @@ export function createGestureCore(userOpts = {}) {
       const bestDx = dir === 'right' ? dxR : dxL;
       const bestDy = palm.y - anchor.y;
       if (bestDx > o.swipeBusyFrac * o.swipeMinDx) swipeBusy = true;
-      if (!isFist && !closing && !grabbing && !pinching && bestDx > o.swipeMinDx && bestDx > o.swipeAxisRatio * Math.abs(bestDy)) {
+      if (!isFist && !pinching && bestDx > o.swipeMinDx && bestDx > o.swipeAxisRatio * Math.abs(bestDy)) {
         events.push({ type: 'swipe', dir, t });
         cooldownUntil = t + o.swipeCooldownMs;
         win = [];
         swipeBusy = true;
-        closing = false;
-        closeStartT = null;
-        grabAnchor = null;
-        fistSince = null;
         touchSince = null;
       }
     }
 
-    // ---- pre-close cursor freeze: the moment fingers start curling toward a fist (not pinching/swiping),
-    // freeze the cursor on its pre-close position so wrist dip or lateral drift during fist closure cannot shift the target.
-    if (isOpen) armed = true;
-    const curlingToGrab = curl < o.grabFreezeRatio && otherCurl < o.grabFreezeRatio;
-    const startingToClose = armed && !grabbing && !inSwipeCooldown && !pinching && !touching && curlingToGrab
-      && (closing || !swipeBusy);
-    if (startingToClose) {
-      if (!closing) {
-        closing = true;
-        closeStartT = t;
-        grabAnchor = cursor ? cursorAt(t - o.grabLookbackMs) : null;
-      } else if (!isFist && closeStartT != null && t - closeStartT > o.grabFreezeMaxMs) {
-        // Safety unfreeze if user simply rests a half-bent hand without completing a fist
-        closing = false;
-        closeStartT = null;
-        grabAnchor = null;
-      }
-    } else if (!grabbing) {
-      closing = false;
-      closeStartT = null;
-      grabAnchor = null;
-    }
-
-    // ---- cursor (palm centre), EMA + clamp; frozen while pinching, closing into a fist, or grabbing
-    const cursorFrozen = pinching || closing || grabbing;
-    if (!cursorFrozen || !cursor) {
-      const pc = palmCentre(nk);
-      const c = toScreen(pc.x, pc.y);
-      const tx = constrain(c.x, 0, 1);
-      const ty = constrain(c.y, 0, 1);
-      cursor = cursor ? { x: cursor.x + o.alpha * (tx - cursor.x), y: cursor.y + o.alpha * (ty - cursor.y) } : { x: tx, y: ty };
-    } else if ((closing || grabbing) && grabAnchor) {
-      cursor = { x: grabAnchor.x, y: grabAnchor.y };
-    }
-    if (!cursorFrozen) {
-      history.push({ t, x: cursor.x, y: cursor.y });
-      while (history.length && t - history[0].t > 1000) history.shift();
-    }
-
-    // ---- grab / release
-    if (grabbing) {
-      if (isOpen) {
-        grabbing = false;
-        closing = false;
-        closeStartT = null;
-        grabAnchor = null;
-        events.push({ type: 'release', t });
-      }
-    } else if (isFist && armed && !inSwipeCooldown && !pinching && (closing || !swipeBusy)) {
-      if (fistSince == null) fistSince = t;
-      if (t - fistSince >= o.grabHoldMs) {
-        grabbing = true;
-        closing = false;
-        armed = false;
-        // select at the frozen pre-close anchor (or lookback before close/fist began)
-        const at = grabAnchor ?? cursorAt((closeStartT ?? fistSince) - o.grabLookbackMs);
-        grabAnchor = { x: at.x, y: at.y };
-        cursor = { x: at.x, y: at.y };
-        fistSince = null;
-        closeStartT = null;
-        events.push({ type: 'grab', x: at.x, y: at.y, t });
-      }
-    } else {
-      fistSince = null;
-    }
-
     // ---- pinch: tips together, then move the hand up (bigger) / down (smaller)
     const pinchY = (nk[KP.THUMB_TIP].y + nk[KP.INDEX_TIP].y) / 2; // camera space, 0 = top
-    if (grabbing) {
-      touchSince = null;
-      pinching = false;
-      anchorY = null;
-    } else if (!pinching) {
+    if (!pinching) {
       if (touching && !swipeBusy) {
         if (touchSince == null) touchSince = t;
         if (t - touchSince >= o.pinchHoldMs) {
           pinching = true;
-          closing = false;
-          closeStartT = null;
-          grabAnchor = null;
           anchorY = pinchY;
         }
       } else {
@@ -363,7 +258,7 @@ export function createGestureCore(userOpts = {}) {
       }
     }
 
-    events.push({ type: 'cursor', x: cursor.x, y: cursor.y, visible: true, busy: swipeBusy || pinching || closing, closing, grabbing, pinching, t });
+    events.push({ type: 'cursor', x: cursor.x, y: cursor.y, visible: true, busy: swipeBusy || pinching, grabbing: false, pinching, t });
     return events;
   }
 
@@ -371,7 +266,7 @@ export function createGestureCore(userOpts = {}) {
     lastSeen = -Infinity;
     present = false;
     cursor = null;
-    resetHandState([], 0);
+    resetHandState();
     cooldownUntil = -Infinity;
     lastPinchAt = -Infinity;
   }
@@ -385,9 +280,9 @@ export function createGestureCore(userOpts = {}) {
  * Dwell-to-select timer. update(targetId|null, t, {paused}) ->
  * { target, progress 0..1, fired } where fired is true exactly once per entry.
  * Leaving the target (or null) resets progress. paused=true freezes progress
- * (used while the gesture core reports busy, i.e. mid-swipe).
+ * (used while the gesture core reports busy, i.e. mid-swipe or pinching).
  */
-export function createDwellTracker({ ms = 900 } = {}) {
+export function createDwellTracker({ ms = 800 } = {}) {
   let target = null;
   let elapsed = 0;
   let lastT = null;
