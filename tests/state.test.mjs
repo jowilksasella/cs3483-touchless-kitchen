@@ -1,6 +1,7 @@
 // Run: node --test tests/
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readdirSync, existsSync } from 'node:fs';
 
 import {
   RECIPES, searchRecipes, getRecipe, DIFFICULTIES, difficultyRank, difficultyMeta, groupByDifficulty,
@@ -28,6 +29,18 @@ test('recipe library: 8 dishes, valid steps, timers and SVGs', () => {
     assert.equal(getRecipe(r.id), r);
   }
   assert.equal(getRecipe('nope'), null);
+});
+
+test('#V6 every recipe has a real dish photo (relative assets/dishes/<id>.jpg that exists) and keeps its SVG fallback', () => {
+  const dir = new URL('../assets/dishes/', import.meta.url);
+  const files = readdirSync(dir).filter((f) => f.endsWith('.jpg')).sort();
+  assert.deepEqual(files, RECIPES.map((r) => `${r.id}.jpg`).sort(), 'one photo per recipe, none extra');
+  for (const r of RECIPES) {
+    assert.equal(r.photo, `assets/dishes/${r.id}.jpg`, `${r.id} photo path`);
+    assert.match(r.photo, /^assets\/dishes\/[a-z]+(?:-[a-z]+)*\.jpg$/, `${r.id}: relative, lower-case, no URL`);
+    assert.ok(existsSync(new URL(`../${r.photo}`, import.meta.url)), `${r.photo} exists`);
+    assert.match(r.svg, /^<svg[^>]*viewBox="0 0 120 90"/, `${r.id} keeps the SVG fallback`);
+  }
 });
 
 test('navigation Home -> Overview -> Focus -> Overview -> Home', () => {

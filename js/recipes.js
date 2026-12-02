@@ -47,6 +47,11 @@ export function groupByDifficulty(list = RECIPES) {
   });
 }
 
+// Dish art: each recipe has `photo` (relative path to a 960x600 JPEG in
+// assets/dishes/, named after the recipe id) and `svg` (inline flat drawing).
+// The view shows the photo and swaps in the SVG if the photo fails to load.
+// This module stays DOM-free: both are plain strings.
+//
 // Shared SVG wrapper, viewBox 0 0 120 90. The backdrop is transparent unless
 // the page defines `--art-bg` (e.g. warm #EFE6D8), so no cold grey box shows
 // on warm cards. (CSS variables work in the inline `style`, not in `fill=`.)
@@ -63,6 +68,7 @@ const bowl =
 export const RECIPES = [
   {
     id: 'fried-rice',
+    photo: 'assets/dishes/fried-rice.jpg', // real dish photo (960x600 JPEG); svg below is the fallback
     name: 'Fried Rice',
     minutes: 15,
     servings: 2,
@@ -96,6 +102,7 @@ export const RECIPES = [
   },
   {
     id: 'pancakes',
+    photo: 'assets/dishes/pancakes.jpg', // real dish photo (960x600 JPEG); svg below is the fallback
     name: 'Pancakes',
     minutes: 20,
     servings: 2,
@@ -130,6 +137,7 @@ export const RECIPES = [
   },
   {
     id: 'tomato-egg',
+    photo: 'assets/dishes/tomato-egg.jpg', // real dish photo (960x600 JPEG); svg below is the fallback
     name: 'Tomato & Egg',
     minutes: 10,
     servings: 2,
@@ -162,6 +170,7 @@ export const RECIPES = [
   },
   {
     id: 'beef-stew',
+    photo: 'assets/dishes/beef-stew.jpg', // real dish photo (960x600 JPEG); svg below is the fallback
     name: 'Beef Stew',
     minutes: 90,
     servings: 4,
@@ -197,6 +206,7 @@ export const RECIPES = [
   },
   {
     id: 'cookies',
+    photo: 'assets/dishes/cookies.jpg', // real dish photo (960x600 JPEG); svg below is the fallback
     name: 'Cookies',
     minutes: 35,
     servings: 12,
@@ -233,6 +243,7 @@ export const RECIPES = [
   },
   {
     id: 'corn-soup',
+    photo: 'assets/dishes/corn-soup.jpg', // real dish photo (960x600 JPEG); svg below is the fallback
     name: 'Corn Soup',
     minutes: 25,
     servings: 3,
@@ -265,6 +276,7 @@ export const RECIPES = [
   },
   {
     id: 'curry',
+    photo: 'assets/dishes/curry.jpg', // real dish photo (960x600 JPEG); svg below is the fallback
     name: 'Curry',
     minutes: 40,
     servings: 4,
@@ -298,6 +310,7 @@ export const RECIPES = [
   },
   {
     id: 'salad',
+    photo: 'assets/dishes/salad.jpg', // real dish photo (960x600 JPEG); svg below is the fallback
     name: 'Salad',
     minutes: 10,
     servings: 2,

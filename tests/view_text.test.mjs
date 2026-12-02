@@ -1,7 +1,7 @@
 // #V4-2 B3: Focus step text emphasises durations / quantities and never lets raw HTML through.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emphasiseStep } from '../js/views/variant1_view.js';
+import { emphasiseStep, dishPhoto } from '../js/views/variant1_view.js';
 import { esc } from '../js/ui_helpers.js';
 import { RECIPES } from '../js/recipes.js';
 
@@ -25,6 +25,22 @@ test('emphasiseStep escapes everything (no raw HTML injection) and keeps the tex
   for (const r of RECIPES) for (const s of r.steps) for (const t of [s.text, s.textZh]) {
     assert.equal(emphasiseStep(t, esc).replace(/<\/?b[^>]*>/g, ''), esc(t), t);
   }
+});
+
+test('#V6 dishPhoto renders an escaped eager <img> with the localised alt and no inline handler', () => {
+  for (const r of RECIPES) {
+    const html = dishPhoto({ ...r, name: r.nameZh }, esc);
+    assert.match(html, /^<img class="v1-dish-photo" /);
+    assert.ok(html.includes(`src="${r.photo}"`) && html.includes(`alt="${r.nameZh}"`), r.id);
+    assert.match(html, /loading="eager" decoding="async"/);
+    assert.ok(html.includes(`data-dish="${r.id}"`));
+  }
+  const evil = dishPhoto({ id: 'x"y', photo: 'a.jpg" onerror="alert(1)', name: '<b>"&' }, esc);
+  const attrNames = evil.replace(/"[^"]*"/g, '""'); // quoted values removed: only real attribute names remain
+  assert.doesNotMatch(attrNames, /onerror/i);
+  assert.deepEqual(attrNames.match(/\s[a-z-]+(?==)/g), [' class', ' src', ' alt', ' loading', ' decoding', ' data-dish']);
+  assert.ok(evil.includes('alt="&lt;b&gt;&quot;&amp;"'), evil);
+  assert.equal((evil.match(/"/g) || []).length % 2, 0);
 });
 
 test('every timed step emphasises its duration in both languages', () => {

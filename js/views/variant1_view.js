@@ -26,6 +26,30 @@ import { createTimerPager } from './timer_pager.js';
 
 const SCREEN_LABEL = { home: 'Home', overview: 'Recipe overview', focus: 'Cooking focus mode' };
 
+// #V6 dish photography: <img> for recipe.photo (alt = dish name in the UI language).
+// Every attribute is escaped; there is no inline onerror — armDishPhotos() attaches
+// an error listener that swaps in the recipe's static inline SVG if the photo fails.
+export function dishPhoto(recipe, esc) {
+  return `<img class="v1-dish-photo" src="${esc(recipe.photo)}" alt="${esc(recipe.name)}"`
+    + ` loading="eager" decoding="async" data-dish="${esc(recipe.id)}">`;
+}
+
+/** Wire the SVG fallback for every dish photo under root (call right after innerHTML). */
+export function armDishPhotos(root, recipes) {
+  for (const img of root.querySelectorAll('img.v1-dish-photo')) {
+    const fallback = () => {
+      const r = recipes.find((x) => x.id === img.dataset.dish);
+      if (!r || !img.isConnected) return;
+      const frame = img.parentElement;
+      img.insertAdjacentHTML('afterend', r.svg); // trusted static markup from recipes.js
+      img.remove();
+      frame?.classList.add('is-photo-fallback');
+    };
+    if (img.complete && img.naturalWidth === 0 && img.getAttribute('src')) fallback();
+    else img.addEventListener('error', fallback, { once: true });
+  }
+}
+
 // Durations ("5 minutes", "30 seconds", 5 分鐘) and quantities ("1 tbsp", "3 cm", "180 °C", 2 碗)
 // inside a step sentence get a quiet terracotta emphasis (#V4-2 B3). Number + unit only.
 const EMPHASIS_RE = new RegExp(
@@ -141,7 +165,7 @@ export function createView({ root, dispatch, helpers }) {
     const cards = vm.visibleRecipes.map((r) => {
       const saved = state.saved.includes(r.id);
       return `<button class="v1-card"${g('OPEN_RECIPE', { id: r.id })} aria-label="${esc(r.name)}, ${esc(tr('{m} min', { m: r.minutes }))}, ${esc(r.difficulty)}${saved ? `, ${esc(tr('Saved'))}` : ''}">
-        <span class="v1-card-img">${r.svg}${saved ? `<span class="v1-saved-tag">${icon('star')}${esc(tr('Saved'))}</span>` : ''}</span>
+        <span class="v1-card-img">${dishPhoto(r, esc)}${saved ? `<span class="v1-saved-tag">${icon('star')}${esc(tr('Saved'))}</span>` : ''}</span>
         <span class="v1-card-name">${esc(r.name)}</span>
         <span class="v1-card-meta"><span>${esc(tr('{m} min', { m: r.minutes }))}</span><i aria-hidden="true">·</i>${difficultyBadge(r)}</span>
       </button>`;
@@ -193,7 +217,7 @@ export function createView({ root, dispatch, helpers }) {
       </header>
       <div class="v1-ov-body">
         <div class="v1-ov-col">
-          <div class="v1-ov-img">${r.svg}</div>
+          <div class="v1-ov-img">${dishPhoto(r, esc)}</div>
           <p class="v1-meta"><span>${icon('timer')}${esc(tr('{m} min', { m: r.minutes }))}</span><i>|</i><span>${esc(tr('{s} servings', { s: r.servings }))}</span><i>|</i>${difficultyBadge(r)}</p>
           <div class="v1-box v1-ingredients">
             <h2>${esc(tr('Ingredients'))} <span>${esc(tr('{n} ingredients', { n: r.ingredients.length }))}</span></h2>
@@ -407,6 +431,7 @@ export function createView({ root, dispatch, helpers }) {
       else if (vm.screen === 'overview' && vm.recipe) html = overview(state, vm);
       else html = home(state, vm);
       root.innerHTML = html;
+      armDishPhotos(root, RECIPES);
       root.dataset.screen = vm.screen;
       if (searchFocused) {
         const q = root.querySelector('input[name="q"]');
