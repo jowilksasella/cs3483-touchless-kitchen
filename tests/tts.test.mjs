@@ -1,0 +1,175 @@
+// V10: natural-voice ranking (tier 3) and the remote-TTS generation guard (tiers 1-2), no browser needed.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createTTS, pickVoice, rankVoice } from '../js/voice_engine.js';
+
+const V = (name, lang, localService = false) => ({ name, lang, localService });
+const DAVID = V('Microsoft David - English (United States)', 'en-US', true);
+const ZIRA = V('Microsoft Zira - English (United States)', 'en-US', true);
+const GOOGLE_US = V('Google US English', 'en-US');
+const GOOGLE_UK = V('Google UK English Female', 'en-GB');
+const AVA = V('Microsoft Ava Online (Natural) - English (United States)', 'en-US');
+const ARIA = V('Microsoft Aria Online (Natural) - English (United States)', 'en-US');
+
+test('pickVoice: natural voices beat the robotic local SAPI voice (no localService preference)', () => {
+  assert.equal(pickVoice([DAVID, ZIRA, GOOGLE_UK, GOOGLE_US], 'en'), GOOGLE_US);
+  assert.equal(pickVoice([DAVID, GOOGLE_US, AVA], 'en'), AVA);
+  assert.equal(pickVoice([ARIA, DAVID, AVA], 'en'), AVA);
+  assert.ok(rankVoice(AVA, 'en') > rankVoice(DAVID, 'en'));
+  assert.ok(rankVoice(GOOGLE_US, 'en') > rankVoice(DAVID, 'en'));
+  assert.equal(pickVoice([V('Some Online (Natural) voice', 'en-US'), DAVID], 'en').name, 'Some Online (Natural) voice');
+  assert.equal(pickVoice([DAVID], 'en'), DAVID);
+  assert.equal(pickVoice([V('Hazel', 'en-GB'), V('X', 'en-AU')], 'en').name, 'Hazel');
+  assert.equal(pickVoice([V('Amelie', 'fr-FR')], 'en'), null);
+  assert.equal(pickVoice([], 'en'), null);
+  assert.equal(pickVoice([V('Underscore', 'en_US'), V('GB', 'en-GB')], 'en').name, 'Underscore');
+});
+
+test('pickVoice zh: HiuMaan Natural > Google Cantonese > zh-HK > zh-TW > zh-CN', () => {
+  const huihui = V('Microsoft Huihui - Chinese (Simplified, PRC)', 'zh-CN', true);
+  const hanhan = V('Microsoft Hanhan - Chinese (Traditional, Taiwan)', 'zh-TW', true);
+  const tracy = V('Microsoft Tracy - Chinese (Traditional, Hong Kong S.A.R.)', 'zh-HK', true);
+  const google = V('Google 粵語（香港）', 'zh-HK');
+  const hiumaan = V('Microsoft HiuMaan Online (Natural) - Chinese (Hong Kong)', 'zh-HK');
+  const all = [huihui, hanhan, tracy, google, hiumaan];
+  assert.equal(pickVoice(all, 'zh'), hiumaan);
+  assert.equal(pickVoice(all.slice(0, 4), 'zh'), google);
+  assert.equal(pickVoice(all.slice(0, 3), 'zh'), tracy);
+  assert.equal(pickVoice(all.slice(0, 2), 'zh'), hanhan);
+  assert.equal(pickVoice([huihui, DAVID], 'zh'), huihui);
+  assert.equal(pickVoice([V('Cantonese', 'yue-HK'), hanhan], 'zh').name, 'Cantonese');
+  assert.equal(pickVoice([DAVID], 'zh'), null);
+});
+
+// ---------------------------------------------------------------- remote tier fakes
+const flush = () => new Promise((r) => setTimeout(r, 0));
+const deferred = () => { let resolve; const p = new Promise((r) => { resolve = r; }); return { p, resolve }; };
+const mp3 = (provider = 'edge') => new Response(new Uint8Array([0xff, 0xf3, 0x64, 0x00]),
+  { status: 200, headers: { 'Content-Type': 'audio/mpeg', 'X-TTS-Provider': provider } });
+
+class FakeAudio {
+  static all = [];
+  constructor(src) { this.src = src; this.plays = 0; this.paused = true; FakeAudio.all.push(this); }
+  play() { this.plays += 1; this.paused = false; queueMicrotask(() => this.onplaying?.()); return Promise.resolve(); }
+  pause() { this.paused = true; }
+}
+
+function fakeServer({ head = true, provider = 'edge', ttsStatus = 200 } = {}) {
+  const calls = [];
+  const pending = [];
+  const fetchImpl = (url, opts = {}) => {
+    calls.push({ url, method: opts.method ?? 'GET' });
+    if (opts.method === 'HEAD') {
+      return Promise.resolve(new Response(null, { status: 200, headers: head ? { 'X-Kitchen-TTS': '1' } : {} }));
+    }
+    if (url.endsWith('/api/tts/status')) {
+      return Promise.resolve(Response.json({ ok: true, provider, voices: { en: 'en-US-AvaMultilingualNeural', yue: 'zh-HK-HiuMaanNeural' } }));
+    }
+    const d = deferred();
+    const body = JSON.parse(opts.body);
+    let aborted = false;
+    opts.signal?.addEventListener('abort', () => { aborted = true; });
+    pending.push({ body, d, get aborted() { return aborted; } });
+    if (ttsStatus !== 200) d.resolve(Response.json({ ok: false }, { status: ttsStatus }));
+    return d.p; // deliberately ignores abort: a late response must still be dropped by the generation guard
+  };
+  return { fetchImpl, calls, pending };
+}
+
+function fakeSynth() {
+  const spoken = [];
+  return {
+    spoken,
+    synth: { speak: (u) => spoken.push(u), cancel() {}, pause() {}, resume() {}, getVoices: () => [DAVID, AVA], paused: false, speaking: false },
+    Utter: class { constructor(t) { this.text = t; } },
+  };
+}
+
+test('remote TTS: probe finds the demo server, rapid speaks never overlap (generation guard + abort)', async () => {
+  FakeAudio.all = [];
+  const srv = fakeServer();
+  const statuses = [];
+  const tts = createTTS({ onStatus: (s) => statuses.push(s), fetchImpl: srv.fetchImpl, AudioCtor: FakeAudio, synth: null, Utter: null, probeUrl: '/index.html' });
+  assert.equal(tts.backend, 'idle');
+  assert.equal(await tts.ready, true);
+  assert.equal(tts.backend, 'edge');
+  assert.equal(tts.isSupported, true);
+  assert.equal(tts.hasChinese(), true);
+  assert.equal(tts.voiceName, 'en-US-AvaMultilingualNeural');
+
+  assert.equal(tts.speak('Step one.'), true);
+  assert.equal(tts.speak('Step two.'), true);
+  assert.equal(srv.pending.length, 2);
+  assert.equal(srv.pending[0].aborted, true, 'superseded request is aborted');
+  assert.equal(srv.pending[1].aborted, false);
+  srv.pending[1].d.resolve(mp3());
+  await flush(); await flush();
+  srv.pending[0].d.resolve(mp3()); // late answer for the old step
+  await flush(); await flush();
+  assert.equal(FakeAudio.all.length, 1, 'only the newest step creates audio');
+  assert.equal(FakeAudio.all[0].plays, 1);
+  assert.deepEqual(srv.pending[1].body, { text: 'Step two.', lang: 'en', rate: 1 });
+  assert.equal(tts.status, 'speaking');
+
+  tts.pause();
+  assert.equal(FakeAudio.all[0].paused, true);
+  assert.equal(tts.status, 'paused');
+  tts.resume();
+  assert.equal(tts.status, 'speaking');
+  FakeAudio.all[0].onended();
+  assert.equal(tts.status, 'idle');
+
+  // same text again: served from the in-memory blob LRU, no new POST
+  tts.speak('Step two.');
+  await flush(); await flush();
+  assert.equal(srv.pending.length, 2);
+  assert.equal(FakeAudio.all.length, 2);
+  tts.cancel();
+  assert.equal(FakeAudio.all[1].paused, true);
+  assert.equal(tts.status, 'idle');
+
+  // Cantonese uses lang "yue"; mute stops everything
+  tts.speak('加入米飯。', { zh: true });
+  assert.equal(srv.pending[2].body.lang, 'yue');
+  tts.setMuted(true);
+  srv.pending[2].d.resolve(mp3());
+  await flush(); await flush();
+  assert.equal(FakeAudio.all.length, 2);
+  assert.equal(tts.status, 'muted');
+  assert.ok(!statuses.includes('error'));
+});
+
+test('remote TTS: a 503 falls back to SpeechSynthesis for that utterance', async () => {
+  FakeAudio.all = [];
+  const srv = fakeServer({ ttsStatus: 503 });
+  const sp = fakeSynth();
+  const tts = createTTS({ fetchImpl: srv.fetchImpl, AudioCtor: FakeAudio, synth: sp.synth, Utter: sp.Utter, probeUrl: '/' });
+  assert.equal(await tts.ready, true);
+  tts.speak('Add the rice.');
+  await flush(); await flush();
+  assert.equal(FakeAudio.all.length, 0);
+  assert.deepEqual(sp.spoken.map((u) => u.text), ['Add the rice.']);
+  assert.equal(sp.spoken[0].voice, AVA, 'fallback uses the most natural installed voice');
+  assert.equal(tts.backend, 'browser');
+});
+
+test('no demo server (GitHub Pages / http.server): HEAD without X-Kitchen-TTS, no /api request, browser tier', async () => {
+  const srv = fakeServer({ head: false });
+  const sp = fakeSynth();
+  const tts = createTTS({ fetchImpl: srv.fetchImpl, AudioCtor: FakeAudio, synth: sp.synth, Utter: sp.Utter, probeUrl: '/cs3483/' });
+  assert.equal(await tts.ready, false);
+  assert.deepEqual(srv.calls.map((c) => c.method), ['HEAD']);
+  assert.equal(tts.backend, 'browser');
+  assert.equal(tts.voiceName, AVA.name);
+  tts.speak('Next step.');
+  assert.equal(sp.spoken.length, 1);
+  assert.equal(srv.calls.length, 1);
+});
+
+test('createTTS without any browser API stays inert (Node default)', async () => {
+  const tts = createTTS();
+  assert.equal(await tts.ready, false);
+  assert.equal(tts.isSupported, false);
+  assert.equal(tts.speak('x'), false);
+  assert.equal(tts.backend, 'idle');
+});

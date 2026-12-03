@@ -7,6 +7,9 @@ REM  Why a local server? Chrome blocks camera + microphone (and ES module
 REM  scripts) for pages opened as file://. Serving the folder on
 REM  http://localhost makes the browser treat it as a secure origin, so
 REM  getUserMedia (webcam) and speech recognition (mic) are allowed.
+REM  tools\demo_server.py also gives natural neural voices for reading
+REM  steps aloud: Doubao-Seed-TTS-3.0 if VOLC_API_KEY is in .env, else
+REM  edge-tts if installed, else the browser's own voice.
 REM
 REM  Close the "CS3483 Demo Server" window to stop the server.
 REM ===================================================================
@@ -28,9 +31,16 @@ if not defined PY (
   exit /b 1
 )
 
-REM --- start the static file server in its own window -------------------
-echo Starting local server with %PY% on port %PORT% ...
-start "CS3483 Demo Server" %PY% -m http.server %PORT%
+REM --- start the demo server (static files + /api/tts) in its own window ---
+if not exist "tools\demo_server.py" (
+  echo [WARN] tools\demo_server.py not found - falling back to a plain static server
+  echo        ^(no neural voices; the browser voice will read the steps^).
+  start "CS3483 Demo Server" %PY% -m http.server %PORT%
+  goto :opened
+)
+echo Starting demo server with %PY% on port %PORT% ...
+start "CS3483 Demo Server" %PY% tools\demo_server.py --port %PORT%
+:opened
 
 REM --- wait about 1.5 s for the server to come up -----------------------
 powershell -NoProfile -Command "Start-Sleep -Milliseconds 1500" >nul 2>&1 || ping -n 3 127.0.0.1 >nul
@@ -56,4 +66,5 @@ echo.
 echo The app starts in English. Use the EN / Chinese toggle in the side column, or add ?lang=zh to the URL.
 echo Keys: [D] developer / simulation console   [C] clean screenshot mode.
 echo No webcam or mic? Press [D] and use the simulated gestures and typed voice commands.
+echo Natural reading voices: optional Doubao key in .env (see .env.example); else edge-tts; else browser voice.
 endlocal

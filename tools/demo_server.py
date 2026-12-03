@@ -472,6 +472,12 @@ class DemoServer(http.server.ThreadingHTTPServer):
         self.tts = tts
         self.quiet = quiet
 
+    def handle_error(self, *args):
+        # The browser aborts a superseded /api/tts fetch on purpose (rapid "Next step"): not an error.
+        if isinstance(sys.exc_info()[1], (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)):
+            return
+        super().handle_error(*args)
+
 
 def make_server(port=8765, bind='127.0.0.1', env_path=DEFAULT_ENV, cache_dir=DEFAULT_CACHE, quiet=False):
     return DemoServer((bind, port), TTSService(EnvConfig(env_path), cache_dir), quiet=quiet)

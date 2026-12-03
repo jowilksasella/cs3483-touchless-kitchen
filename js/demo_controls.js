@@ -170,7 +170,7 @@ export function initDemoControls(app) {
         `camera    ${s.camera}${s.cameraMsg ? `\n          ${s.cameraMsg}` : ''}`,
         `libraries ${g?.libraries ? JSON.stringify(g.libraries) : 'loading…'}`,
         `mic       ${s.mic}${s.micMsg ? `\n          ${s.micMsg}` : ''}  (supported ${s.voiceSupported})`,
-        `tts       ${state.tts.status}  rate ${state.tts.rate}  supported ${s.ttsSupported}  voice ${s.ttsVoice ?? '—'}`,
+        `tts       ${state.tts.status}  backend ${s.ttsBackend}  rate ${state.tts.rate}  supported ${s.ttsSupported}  voice ${s.ttsVoice ?? '—'}`,
         `timers    ${state.timers.map((t) => `${t.id}:${t.done ? 'done' : t.paused ? 'paused' : 'run'}`).join(' ') || '—'}${state.timersOpen ? '  (panel open)' : ''}`,
         `undo      ${state.undoEntry ? state.undoEntry.label : '—'}`,
         `recovery  ${state.recovery ? `${state.recovery.kind} [${state.recovery.options.map((o) => o.label).join(' | ')}]` : '—'}`,

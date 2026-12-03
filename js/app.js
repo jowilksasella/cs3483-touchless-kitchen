@@ -484,7 +484,7 @@ const app = {
   resetAll,
   startCamera: () => (gesture ? gesture.start() : startCamera()),
   stopCamera: () => gesture?.stop(),
-  get status() { return { ...appStatus, lang: getLang(), ttsSupported: tts.isSupported, ttsVoice: tts.voiceName, ttsZhVoice: tts.zhVoiceName, voiceSupported: voice.isSupported }; },
+  get status() { return { ...appStatus, lang: getLang(), ttsSupported: tts.isSupported, ttsBackend: tts.backend, ttsVoice: tts.voiceName, ttsZhVoice: tts.zhVoiceName, voiceSupported: voice.isSupported }; },
   log,
   screenEl,
 };

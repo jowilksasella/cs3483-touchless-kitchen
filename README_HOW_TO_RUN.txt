@@ -4,7 +4,7 @@ CS3483 Touchless Kitchen Interface — How to run / 執行方法
 [English]
 A. Recommended: run it locally with Start_Demo.bat (webcam + microphone)
 1. On Windows, double-click Start_Demo.bat in this folder.
-   - It starts a small local server (python -m http.server 8765) in a window called
+   - It starts a small local server (python tools\demo_server.py --port 8765) in a window called
      "CS3483 Demo Server" and opens Chrome at http://localhost:8765/index.html.
    - localhost counts as a secure origin, so Chrome allows the webcam (hand gestures)
      and the microphone (voice commands). Do NOT open index.html by double-clicking:
@@ -19,7 +19,8 @@ A. Recommended: run it locally with Start_Demo.bat (webcam + microphone)
    - Voice commands are always spoken in English, e.g. "Next step", "Repeat",
      "Read ingredients", "Set timer for 5 minutes", "Undo", "Exit".
      The bar at the bottom of each screen lists the main commands; Chinese mode adds a short gloss.
-   - Chinese mode reads steps with an installed Chinese voice (zh-HK > zh-TW > zh-CN) if available.
+   - Chinese mode reads steps in Cantonese (demo server) or with an installed Chinese voice
+     (zh-HK > zh-TW > zh-CN) if available.
 4. Keys:
    - [D]  developer / simulation console: simulated swipe / dwell-select / pinch, typed voice commands
           (same parser as the mic), guided walkthroughs 1-5, status, reset.
@@ -30,11 +31,21 @@ A. Recommended: run it locally with Start_Demo.bat (webcam + microphone)
 B. Secondary option: GitHub Pages (no download)
    https://jowilksasella.github.io/cs3483-touchless-kitchen/
    Open in desktop Chrome (HTTPS, so camera and mic also work). Same app, same keys.
+   (Pages has no TTS server, so steps are read with the browser's own voice - tier 3 below.)
+
+C. Natural reading voices (3 tiers, chosen automatically)
+   1. Doubao-Seed-TTS-3.0 (Volcengine) - only if you add an API key (see below).
+   2. edge-tts Microsoft neural voices (Ava / HiuMaan) - needs internet + "pip install edge-tts".
+   3. The browser's own voice (most natural installed voice; Google / "Online (Natural)" preferred).
+   If a tier fails, the next one reads that step. Press [D] > Status to see "backend".
+   Add a Doubao key (optional): copy .env.example to .env in this folder, paste the key after
+   VOLC_API_KEY= (from the Volcengine speech / Doubao voice console, https://console.volcengine.com/),
+   save. The running server picks it up automatically. .env is git-ignored: never share or commit it.
 
 [繁體中文]
 A. 建議：用 Start_Demo.bat 在本機執行（可用網絡攝影機 + 咪高峰）
 1. 在 Windows 雙擊本資料夾內的 Start_Demo.bat。
-   - 它會在「CS3483 Demo Server」視窗啟動本機伺服器（python -m http.server 8765），
+   - 它會在「CS3483 Demo Server」視窗啟動本機伺服器（python tools\demo_server.py --port 8765），
      並用 Chrome 打開 http://localhost:8765/index.html。
    - localhost 屬安全來源，Chrome 才會允許鏡頭（手勢）與咪高峰（語音）。
      請勿直接雙擊 index.html（file:// 會封鎖鏡頭、咪高峰與程式模組）。
@@ -45,7 +56,7 @@ A. 建議：用 Start_Demo.bat 在本機執行（可用網絡攝影機 + 咪高�
 3. 介面預設英文；可在側欄頂部「EN / 中文」切換（或在網址加 ?lang=zh / ?lang=en，瀏覽器會記住選擇）。
    - 語音指令一律以英文說出，例如 "Next step"、"Repeat"、"Read ingredients"、
      "Set timer for 5 minutes"、"Undo"、"Exit"；每頁底部列出主要指令，中文模式附中文解釋。
-   - 中文模式如電腦已安裝中文語音（粵語 zh-HK > 台灣 zh-TW > 普通話 zh-CN）會以中文朗讀。
+   - 中文模式經本機伺服器以粵語朗讀；否則如電腦已安裝中文語音（粵語 zh-HK > 台灣 zh-TW > 普通話 zh-CN）亦會以中文朗讀。
 4. 按鍵：
    - [D] 開發者／模擬控制台：模擬揮手／停留選擇／捏合、輸入語音指令（與咪高峰同一解析器）、
          導覽示範 1-5、狀態、重設。
@@ -56,3 +67,13 @@ A. 建議：用 Start_Demo.bat 在本機執行（可用網絡攝影機 + 咪高�
 B. 次選：GitHub Pages（毋須下載）
    https://jowilksasella.github.io/cs3483-touchless-kitchen/
    用桌面版 Chrome 打開（HTTPS，鏡頭及咪高峰同樣可用）；功能與按鍵相同。
+   （Pages 沒有 TTS 伺服器，步驟會以瀏覽器內置語音朗讀，即下面第 3 層。）
+
+C. 自然朗讀語音（三層，自動選擇）
+   1. 豆包 Doubao-Seed-TTS-3.0（火山引擎）：需自行加入 API Key（見下）。
+   2. edge-tts 微軟神經語音（Ava／曉曼 HiuMaan）：需上網及 "pip install edge-tts"。
+   3. 瀏覽器內置語音（自動選最自然的；優先 Google／"Online (Natural)" 語音）。
+   某一層失敗時，由下一層朗讀該步驟。按 [D] > Status 可見 "backend"。
+   加入豆包 Key（可選）：把 .env.example 複製為本資料夾內的 .env，在 VOLC_API_KEY= 後貼上
+   Key（於火山引擎 speech／豆包語音控制台取得：https://console.volcengine.com/），儲存即可，
+   伺服器會自動重新讀取。.env 已被 git 忽略，切勿分享或提交。
