@@ -61,7 +61,8 @@ Status: **Done** = in V4 code and in the documents · **Doc** = documentation on
 | # | Item | Owner | Status |
 |---|---|---|---|
 | O1 | Real webcam: cursor, 0.6 s and 0.8 s dwell, swipe, pinch-and-move on the V8 build (closed-fist grab retired) | group (recording PC) | **Check** — dwell/swipe/pinch calibrated on real hardware in V7/V8 |
-| O2 | Real microphone in a noisy room; TTS audible; earcons audible | group | **Check** |
+| O2 | Real microphone in a noisy room; TTS audible; earcons audible | group | **Check** — V10 neural voices (edge-tts EN + Cantonese) verified by automated tests and headless Chrome, not yet by ear |
+| O7 | V10 Doubao-Seed-TTS-3.0 tier live (`js/voice_engine.js:238`, `tools/demo_server.py`; report §4.14, §5.3) | whoever holds a Volcengine key | **Check** — tested with mocked responses only; add the key to `.env` (see `.env.example`), run `Start_Demo.bat`, confirm [D] Status shows `backend doubao` |
 | O3 | Tutorial session on the cover | group | **TODO** |
 | O4 | §7 final-stage contributions | group | **TODO** |
 | O5 | Export .mp4 ≤ 5:00 with English captions (burnt-in or caption track) | group | **TODO** |

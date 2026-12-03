@@ -49,7 +49,7 @@ The lecture classifies users as novice or first-time users, knowledgeable interm
 
 * **Hearing and kitchen noise.** Sound is characterised by pitch, loudness and timbre (Human_Factor.pdf p.45). "The capability of hearing high frequency sound decreases as we age", although the "auditory system can attend to sounds over background noise (cocktail party effect)" (p.46). A kitchen fan produces exactly the broadband noise that masks soft, high tones. We therefore keep all earcons inside 260–660 Hz (`js/audio_feedback.js:16`, `js/audio_feedback.js:17`; the design reason is written at `js/audio_feedback.js:4`) and never use sound as the only signal.
 * **Users with hearing impairments.** The lecture prescribes "conversions of tones to visual signals" (Human_Factor.pdf p.54). Every earcon has a visual equivalent: the confirm line with a 5-second countdown bar, the dashed recovery box, the flashing finished timer row and the "Heard …" transcript in the status bar.
-* **Users with visual impairments.** The lecture prescribes "text-to-speech conversion" (p.54). Step text, ingredients for the step, timer status and recovery questions are spoken by the browser's SpeechSynthesis (`js/voice_engine.js:180`).
+* **Users with visual impairments.** The lecture prescribes "text-to-speech conversion" (p.54). Step text, ingredients for the step, timer status and recovery questions are spoken aloud (`js/voice_engine.js:238`) by a natural neural voice from the local demo server, or by the browser's SpeechSynthesis when the server is absent (§5.3).
 * **Users with mobility impairments.** The lecture prescribes "speech recognition" (p.54). Every function is reachable by voice, so a user who cannot perform a fist or a fast swipe is not excluded.
 * **Elderly users.** "Larger fonts, higher display contrasts, easier-to-use pointing devices, louder audio tones" (p.56). We provide a five-level text size (`js/state.js:14`), dark ink #1F1A17 on paper #FAF6F0 (`css/variant-1-v3.css:10`, `css/variant-1-v3.css:18`), a 56 px minimum target (`css/base.css:19`) plus 12 px of invisible padding (`js/pointer.js:19`), and dwell selection that needs no precise click.
 * **Colour blindness.** "8% males and 0.5% females are color blind" (Human_Factor.pdf p.29). Difficulty is shown with dots and a word, never colour alone: ●○○ Easy, ●●○ Medium, ●●● Hard (`js/recipes.js:14`–`js/recipes.js:16`, rationale at `js/views/variant1_view.js:6`). Disabled and risky states use dashed borders (`css/base.css:157`), not just a colour change.
@@ -310,6 +310,7 @@ The lecture compares data gloves (accurate, but uncomfortable, hard to fit diffe
 | Dish photos (tag `V6`) | Real dish photographs replace the flat SVG drawings on Home and Overview; the SVG stays as an automatic fallback | Dishes are recognisable at a glance from across the kitchen; no broken image if a file is missing. |
 | Real-webcam calibration & grab retirement (tags `V7`, `V8`) | Live webcam trials showed frontal 2D foreshortening broke index-reach pinch, 280 ms swipe window was too tight at 15 FPS, and closing a fist caused wrist dip + fingertip self-occlusion | Replaced closed-fist grab with snappy **Hover-and-Dwell (0.8 s / 0.6 s Ingredients)** + Voice (closed fist kept solely as an anti-false-trigger guard); upgraded frontal pinch via non-pinch finger curl (`otherFingersCurl`) and 420 ms wind-up-tolerant swipes. |
 | Search priority & phonetic ASR recovery (tag `V9`) | Live microphone trials showed an active difficulty/saved filter hid search results (e.g. searching "curry" under Easy) and accent/homophone slips ("heart recipes") missed keyword-only suggestions | Made Search always take #1 priority across all 8 recipes (resetting the filter pill cleanly), and added a phonetic skeleton + Levenshtein ranker to "Did you mean…?" so near-homophones surface the intended command first. |
+| Natural neural TTS (tag `V10`) | The browser's default SpeechSynthesis voice (e.g. Microsoft David) sounded robotic, which works against the "text-to-speech conversion" accommodation for low-vision users (§1.4) | Steps are now read by a three-tier pipeline: Doubao-Seed-TTS-3.0 (only with a Volcengine key in the git-ignored `.env`) → edge-tts neural voices (Ava, Cantonese HiuMaan) through the optional local `tools/demo_server.py` → the most natural installed browser voice; a failure falls through to the next tier for that sentence, and a newer step cancels the old request so speech never overlaps. |
 
 ---
 
@@ -317,7 +318,7 @@ The lecture compares data gloves (accurate, but uncomfortable, hard to fit diffe
 
 ### 5.1 Architecture
 
-The prototype is a client-side web app (`index.html`, no server logic). All inputs become the same actions for one pure reducer (`js/state.js`), so the behaviour is identical for every modality and is unit-tested (79 tests, `node --test`).
+The prototype is a client-side web app (`index.html`). The only server code is the optional local demo server `tools/demo_server.py` (V10), which serves the files and synthesises speech; without it (GitHub Pages) the app is unchanged except that the browser voice reads aloud. All inputs become the same actions for one pure reducer (`js/state.js`), so the behaviour is identical for every modality and is unit-tested (85 tests, `node --test`; 17 Python tests for the demo server).
 
 ```
 webcam ─► ml5 handPose (21 keypoints) ─► gesture_core: mirror, C-D region, EMA, swipe / pinch ───────┐
@@ -325,7 +326,7 @@ webcam ─► ml5 handPose (21 keypoints) ─► gesture_core: mirror, C-D regio
 microphone ─► Web Speech API (en-US, continuous) ─► voice_parser: grammar + suggestions ─────────────┼─► reduce(state, action) ─► view render
 mouse / touch / keys ─► one delegated click handler; ←/→ simulate swipes ────────────────────────────┘          │
                                                                     effects ◄───────────────────────────────────┘
-                                          earcons (Web Audio, 260–660 Hz) · SpeechSynthesis TTS · localStorage (Saved)
+                                          earcons (Web Audio, 260–660 Hz) · 3-tier TTS (§5.3) · localStorage (Saved)
 ```
 
 Libraries: p5.js 1.11.13 and ml5.js 1.4.0 are vendored (`vendor/VERSIONS.txt`); the handPose model weights are downloaded by ml5 at run time.
@@ -357,7 +358,7 @@ The recogniser runs continuously with interim results (`js/voice_engine.js:64`, 
 | Overview | "Save", "Start cooking", "Go home" | SAVE / START_COOKING / GO_HOME | `js/voice_parser.js:308`, `js/voice_parser.js:310`, `js/voice_parser.js:515` |
 | Recovery | "Undo", "Cancel that", "Wrong command" · "Confirm", "Yes" · "No", "Keep timers" · "first", "second" | UNDO · CONFIRM_RECOVERY · DISMISS_RECOVERY | `js/voice_parser.js:394`, `js/voice_parser.js:379`, `js/voice_parser.js:381`, `js/voice_parser.js:385` |
 
-Output modalities: SpeechSynthesis reads steps, ingredients, timer status and questions (`js/voice_engine.js:180`); Web Audio earcons confirm, warn, navigate and alarm, all within 260–660 Hz (`js/audio_feedback.js:16`, `js/audio_feedback.js:17`).
+Output modalities: steps, ingredients, timer status and questions are read aloud by a three-tier text-to-speech pipeline (`js/voice_engine.js:238`): (1) Doubao-Seed-TTS-3.0 via `tools/demo_server.py` when a Volcengine key is present in `.env`; (2) otherwise edge-tts neural voices (en-US Ava; Cantonese zh-HK HiuMaan in Chinese mode), cached as MP3 on disk; (3) the browser's SpeechSynthesis with the most natural installed voice, ranking "Online (Natural)" and Google voices above robotic local ones (`js/voice_engine.js:198`), used on GitHub Pages or whenever a request fails. Each new utterance invalidates the previous one (`js/voice_engine.js:439`), so a quick "Next step" never overlaps two voices. Web Audio earcons confirm, warn, navigate and alarm, all within 260–660 Hz (`js/audio_feedback.js:16`, `js/audio_feedback.js:17`).
 
 ### 5.4 Three-layer recovery (summary)
 
@@ -382,6 +383,7 @@ Modalities also work together within one task: a swipe to the next step stops th
 ### 5.6 Verification status (honest limits)
 
 * **Verified (V4, Windows, 2026-12-02):** `node --test` 77/77 pass; automated browser audit 47/47 checks in English and Chinese at 1280×800 and 1920×1080; walkthroughs ①–⑤ pass; 0 console errors. **Re-verified at V6 (dish photos):** `node --test` 79/79; the same 47/47 audit and walkthroughs ①–⑤ in all four language × size runs; all 8 Home photos and the Overview photo load at 960×600 with 0 broken images; the SVG fallback appears when a photo request is blocked. These checks used **simulated** hand events and **typed** voice transcripts in headless Chrome.
+* **Verified (V10, Windows, 2026-12-02):** `node --test` 85/85; demo-server tests 17/17, including live edge-tts MP3s (English 17,712 bytes, Cantonese 20,592 bytes, second request served from cache); headless Chrome in English and Chinese against the demo server: backend `edge`, steps read with lang `en` / `yue`, 0 console errors, 0 broken assets; against plain `python -m http.server` the app falls back to the browser voice with 0 console errors. The Doubao tier was tested only with mocked responses (no API key was available).
 * **Not yet verified with real hardware on V4:** live webcam gestures (thresholds above are defaults tuned on synthetic keypoints plus the Round-1 webcam feedback), live microphone recognition in a noisy kitchen, audible TTS and earcon volume, Chinese TTS voices.
 
 ---
@@ -482,7 +484,9 @@ Each row was checked by `tools/verify_docs.py`: the file exists, the line exists
 | `js/voice_engine.js:64` | `r.continuous = true` | continuous recognition |
 | `js/voice_engine.js:65` | `r.interimResults = true` | interim results |
 | `js/voice_engine.js:106` | `safeStart()` | auto-restart |
-| `js/voice_engine.js:180` | `export function createTTS` | TTS |
+| `js/voice_engine.js:198` | `export function rankVoice` | natural-voice ranking (tier 3) |
+| `js/voice_engine.js:238` | `export function createTTS` | TTS (3 tiers) |
+| `js/voice_engine.js:439` | `generation += 1` | newest utterance wins |
 | `js/audio_feedback.js:4` | `older adults lose high-frequency hearing first` | earcon rationale |
 | `js/audio_feedback.js:16` | `FREQ_MIN = 260` | earcon floor |
 | `js/audio_feedback.js:17` | `FREQ_MAX = 660` | earcon ceiling |
