@@ -6,6 +6,7 @@ desktop.ini
 .vscode/
 # secrets
 .env
+.env.local
 *.key
 # large / temp captures (final screenshots kept under screenshots/final/)
 tmp/
