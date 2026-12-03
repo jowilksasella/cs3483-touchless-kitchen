@@ -164,6 +164,7 @@ function runEffect(fx, state) {
   switch (fx.kind) {
     case 'sound': audio.play(fx.name); note('sound', fx.name); break;
     case 'speak': {
+      voice.noteSpeaking?.();
       tts.setRate(state.tts.rate);
       // zh mode: Chinese text with a zh-HK/zh-TW/zh-CN voice; no Chinese voice installed → English text + voice.
       const zh = getLang() === 'zh' && tts.hasChinese() ? speechZh(fx.text, getRecipe(state.recipeId)) : null;
@@ -189,6 +190,9 @@ let fbTimer = 0;
 /** Last feedback for views that show it themselves (view.ownsFeedback): {kind, message, source, at}. */
 let recentFeedback = null;
 
+const QUICK_FEEDBACK_ACTIONS = new Set(['TTS_STOP', 'TTS_PAUSE', 'TTS_RESUME', 'TTS_PLAY', 'TTS_REPEAT', 'TTS_MUTE_TOGGLE']);
+const QUICK_FEEDBACK_MS = 1800;
+
 function showFeedback(fb, action) {
   const kind = action?.type === 'TIMER_TICK' && /^Timer finished/.test(fb.message) ? 'timer' : fb.kind;
   edgeEl.className = `edge edge--${kind}`;
@@ -198,11 +202,11 @@ function showFeedback(fb, action) {
   edgeTimer = setTimeout(() => edgeEl.classList.remove('is-on'), kind === 'timer' ? 2500 : 1200);
 
   // Views that place feedback + Undo + recovery inside the screen get it via vm.feedback for
-  // FEEDBACK_WINDOW_MS, then one re-render hides it again. The shell badge stays hidden for them
-  // (it would sit over the status bar and repeat the same text).
-  recentFeedback = { kind, message: fb.message, source: fb.source, at: Date.now() };
+  // windowMs (5 s Undo window; 1.8 s for quick non-undoable TTS controls), then one re-render hides it.
+  const windowMs = QUICK_FEEDBACK_ACTIONS.has(action?.type) ? QUICK_FEEDBACK_MS : FEEDBACK_WINDOW_MS;
+  recentFeedback = { kind, message: fb.message, source: fb.source, at: Date.now(), windowMs };
   clearTimeout(fbTimer);
-  fbTimer = setTimeout(() => render(), FEEDBACK_WINDOW_MS + 30);
+  fbTimer = setTimeout(() => render(), windowMs + 30);
   if (view?.ownsFeedback) {
     clearTimeout(toastTimer);
     toastEl.hidden = true;
@@ -356,11 +360,12 @@ function vmFor(state) {
   const vm = derive(state, now);
   const recipe = localizeRecipe(vm.recipe);
   const age = recentFeedback ? now - recentFeedback.at : Infinity;
+  const winMs = recentFeedback?.windowMs ?? FEEDBACK_WINDOW_MS;
   return {
     ...vm,
-    // fresh feedback (≤ FEEDBACK_WINDOW_MS old) for views that own feedback display; text in the UI language
-    feedback: age < FEEDBACK_WINDOW_MS
-      ? { ...recentFeedback, text: trMsg(recentFeedback.message), ageMs: age, windowMs: FEEDBACK_WINDOW_MS }
+    // fresh feedback (≤ winMs old) for views that own feedback display; text in the UI language
+    feedback: age < winMs
+      ? { ...recentFeedback, text: trMsg(recentFeedback.message), ageMs: age, windowMs: winMs }
       : null,
     recipe,
     step: vm.step && recipe ? recipe.steps[vm.stepIndex] : vm.step,

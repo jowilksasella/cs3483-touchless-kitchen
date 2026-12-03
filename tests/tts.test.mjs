@@ -1,7 +1,7 @@
 // V10: natural-voice ranking (tier 3) and the remote-TTS generation guard (tiers 1-2), no browser needed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTTS, pickVoice, rankVoice } from '../js/voice_engine.js';
+import { createTTS, createVoiceEngine, extractBargeIn, recoverSpokenCommand, pickVoice, rankVoice } from '../js/voice_engine.js';
 
 const V = (name, lang, localService = false) => ({ name, lang, localService });
 const DAVID = V('Microsoft David - English (United States)', 'en-US', true);
@@ -261,4 +261,76 @@ test('V11 slow-network race: speak() called before manifest.json resolves still 
   assert.equal(FakeAudio.all.length, 1);
   assert.equal(FakeAudio.all[0].src, 'assets/tts/yue/def456.mp3');
   assert.equal(sp.spoken.length, 0);
+});
+
+test('V12 voice barge-in helpers: extractBargeIn & recoverSpokenCommand handle speaker echo and rapid "stop next step"', () => {
+  const speakingFocus = { screen: 'focus', ttsStatus: 'speaking' };
+  const idleFocus = { screen: 'focus', ttsStatus: 'idle' };
+
+  // Speaker echo + user shouting "stop" or "next step" mid-speech
+  assert.equal(extractBargeIn('Step 1 of 8 beat the eggs in a bowl stop', speakingFocus), 'stop');
+  assert.equal(extractBargeIn('simmer for 5 minutes next step', speakingFocus), 'next step');
+  assert.equal(extractBargeIn('heat the oil over medium heat pause', speakingFocus), 'pause');
+  assert.equal(extractBargeIn('beat the eggs in a bowl with a pinch of salt', speakingFocus), null);
+
+  // Quiet-room fast exact commands vs prefix safety ("stop" must wait for "stop cooking" when silent)
+  assert.equal(extractBargeIn('next step', idleFocus), 'next step');
+  assert.equal(extractBargeIn('stop', idleFocus), null);
+
+  // Compound rapid mashup "stop next step" and echo-polluted final recovery
+  assert.equal(recoverSpokenCommand('stop next step', idleFocus).action.type, 'NEXT_STEP');
+  assert.equal(recoverSpokenCommand('beat the eggs in a bowl stop', speakingFocus).action.type, 'TTS_STOP');
+  assert.equal(recoverSpokenCommand('beat the eggs in a bowl stop', idleFocus, { recentlySpoke: true }).action.type, 'TTS_STOP');
+
+  // Normal unrecognised commands remain UNRECOGNISED with suggestions intact
+  assert.equal(recoverSpokenCommand('timmy', idleFocus).action.type, 'UNRECOGNISED');
+  assert.equal(recoverSpokenCommand('heart recipes', { screen: 'home', ttsStatus: 'idle' }).action.type, 'UNRECOGNISED');
+});
+
+test('V12 live SpeechRecognition barge-in: interim "stop" interrupts TTS immediately, flushes echo, and accepts "next step" right away', async () => {
+  class FakeRec {
+    static inst = null;
+    constructor() { FakeRec.inst = this; this.starts = 0; this.aborts = 0; }
+    start() { this.starts += 1; this.onstart?.(); }
+    abort() { this.aborts += 1; this.onend?.(); }
+    stop() { this.onend?.(); }
+    emit(transcript, isFinal) {
+      this.onresult?.({ resultIndex: 0, results: [{ isFinal, 0: { transcript } }] });
+    }
+  }
+  let ttsStatus = 'speaking';
+  const actions = [];
+  const statuses = [];
+  const ve = createVoiceEngine({
+    RecCtor: FakeRec,
+    getContext: () => ({ screen: 'focus', ttsStatus }),
+    onCommand: (a) => {
+      actions.push(a.type);
+      if (a.type === 'TTS_STOP') ttsStatus = 'idle';
+    },
+    onStatus: (s) => statuses.push(s),
+  });
+  ve.start();
+  assert.deepEqual(statuses, ['listening']);
+
+  // While TTS is reading aloud, interim catches speaker echo + user saying "stop"
+  FakeRec.inst.emit('step one of eight beat the eggs stop', false);
+  assert.deepEqual(actions, ['TTS_STOP'], 'fires TTS_STOP immediately on interim without waiting for isFinal');
+  assert.equal(FakeRec.inst.aborts, 1, 'aborts recognizer to flush polluted echo buffer');
+
+  // Stale echo final right during abort teardown is suppressed
+  FakeRec.inst.emit('step one of eight beat the eggs stop', true);
+  assert.deepEqual(actions, ['TTS_STOP']);
+
+  // Fast 80 ms silent restart (no duplicate listening chime)
+  await new Promise((r) => setTimeout(r, 120));
+  assert.equal(FakeRec.inst.starts, 2);
+  assert.deepEqual(statuses, ['listening'], 'silent restart does not re-trigger listening chime');
+
+  // Wait past 350 ms bargeInUntil guard and say "next step" via interim (no 2s isFinal delay)
+  await new Promise((r) => setTimeout(r, 260));
+  FakeRec.inst.emit('next step', false);
+  await new Promise((r) => setTimeout(r, 230));
+  assert.deepEqual(actions, ['TTS_STOP', 'NEXT_STEP'], 'next step executes cleanly right after stop');
+  ve.stop();
 });

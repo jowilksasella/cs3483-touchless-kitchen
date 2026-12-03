@@ -49,7 +49,7 @@ The lecture classifies users as novice or first-time users, knowledgeable interm
 
 * **Hearing and kitchen noise.** Sound is characterised by pitch, loudness and timbre (Human_Factor.pdf p.45). "The capability of hearing high frequency sound decreases as we age", although the "auditory system can attend to sounds over background noise (cocktail party effect)" (p.46). A kitchen fan produces exactly the broadband noise that masks soft, high tones. We therefore keep all earcons inside 260–660 Hz (`js/audio_feedback.js:16`, `js/audio_feedback.js:17`; the design reason is written at `js/audio_feedback.js:4`) and never use sound as the only signal.
 * **Users with hearing impairments.** The lecture prescribes "conversions of tones to visual signals" (Human_Factor.pdf p.54). Every earcon has a visual equivalent: the confirm line with a 5-second countdown bar, the dashed recovery box, the flashing finished timer row and the "Heard …" transcript in the status bar.
-* **Users with visual impairments.** The lecture prescribes "text-to-speech conversion" (p.54). Step text, ingredients for the step, timer status and recovery questions are spoken aloud (`js/voice_engine.js:240`) from a pre-synthesised static neural voice pack (`assets/tts/manifest.json`) for zero-latency playback, falling back to the local demo server for dynamic timer readouts or to the browser's SpeechSynthesis when offline (§5.3).
+* **Users with visual impairments.** The lecture prescribes "text-to-speech conversion" (p.54). Step text, ingredients for the step, timer status and recovery questions are spoken aloud (`js/voice_engine.js:334`) from a pre-synthesised static neural voice pack (`assets/tts/manifest.json`) for zero-latency playback, falling back to the local demo server for dynamic timer readouts or to the browser's SpeechSynthesis when offline (§5.3).
 * **Users with mobility impairments.** The lecture prescribes "speech recognition" (p.54). Every function is reachable by voice, so a user who cannot perform a fist or a fast swipe is not excluded.
 * **Elderly users.** "Larger fonts, higher display contrasts, easier-to-use pointing devices, louder audio tones" (p.56). We provide a five-level text size (`js/state.js:14`), dark ink #1F1A17 on paper #FAF6F0 (`css/variant-1-v3.css:10`, `css/variant-1-v3.css:18`), a 56 px minimum target (`css/base.css:19`) plus 12 px of invisible padding (`js/pointer.js:19`), and dwell selection that needs no precise click.
 * **Colour blindness.** "8% males and 0.5% females are color blind" (Human_Factor.pdf p.29). Difficulty is shown with dots and a word, never colour alone: ●○○ Easy, ●●○ Medium, ●●● Hard (`js/recipes.js:14`–`js/recipes.js:16`, rationale at `js/views/variant1_view.js:6`). Disabled and risky states use dashed borders (`css/base.css:157`), not just a colour change.
@@ -105,7 +105,7 @@ The Ingredients drawer (left) and the Timers panel (right) are **modeless second
 
 ### 2.4 Screen-transition × modality matrix
 
-All four input channels drive the same reducer actions, so each transition has the same result whichever modality is used. Mouse and touch go through one delegated click handler (`js/app.js:305`); hand hover-and-dwell activates the same `[data-gesture]` targets (`js/pointer.js:122`); swipes and pinches are translated in `js/app.js:277` and `js/app.js:279`.
+All four input channels drive the same reducer actions, so each transition has the same result whichever modality is used. Mouse and touch go through one delegated click handler (`js/app.js:309`); hand hover-and-dwell activates the same `[data-gesture]` targets (`js/pointer.js:122`); swipes and pinches are translated in `js/app.js:281` and `js/app.js:283`.
 
 | Transition | Hand gesture | Voice (examples) | Mouse / touch | Keyboard (presenter) |
 |---|---|---|---|---|
@@ -117,7 +117,7 @@ All four input channels drive the same reducer actions, so each transition has t
 | Focus: next step | swipe left, or dwell Next (`js/views/variant1_view.js:369`) | "Next step" (`js/voice_parser.js:338`) | click Next | → (`js/demo_controls.js:231`) |
 | Focus: previous step | swipe right, or dwell Prev | "Go back", "Previous step" (`js/voice_parser.js:339`) | click Prev | ← |
 | Focus → Overview | dwell Exit only (`js/views/variant1_view.js:267`) | "Exit" (`js/voice_parser.js:320`) | click Exit | — |
-| Focus: text size | pinch and move up/down (`js/app.js:279`); dwell A−/A+ | "Bigger", "Smaller" (`js/voice_parser.js:251`, `js/voice_parser.js:253`) | click A−/A+ | — |
+| Focus: text size | pinch and move up/down (`js/app.js:283`); dwell A−/A+ | "Bigger", "Smaller" (`js/voice_parser.js:251`, `js/voice_parser.js:253`) | click A−/A+ | — |
 | Ingredients drawer | dwell 0.6 s on Ingredients (`js/views/variant1_view.js:268`) | "Ingredients", "Close ingredients" (`js/voice_parser.js:335`) | click | — |
 | Timers panel | dwell 0.8 s on Timers | "Open timers" (`js/voice_parser.js:420`) | click | — |
 | Last step → Closure | dwell Finish | "Next step" | click | → |
@@ -185,7 +185,7 @@ The lecture's QuickTime case study warns that hiding controls in a drawer is a p
 | Cancel one / all | Cancel (`js/views/recovery_ui.js:120`); "Cancel all timers" appears only with ≥ 2 live timers (`js/views/variant1_view.js:307`) | "Cancel all timers" (`js/voice_parser.js:402`) → confirm when ≥ 2 active | confirm box with Confirm cancel / Keep timers (`js/state.js:395`, `js/state.js:396`) |
 | Timer finishes | row flashes; Dismiss (`js/views/recovery_ui.js:115`) | — | two-tone earcon + spoken "Timer finished for …" (`js/state.js:338`, `js/state.js:339`) |
 
-Timers keep running on every screen (a periodic tick, `js/app.js:430`), and the list never needs scrolling: it pages with ‹ 1 / 2 › when more timers exist than fit (`js/views/timer_pager.js:42`; "a hand cursor cannot scroll", `js/views/variant1_view.js:306`).
+Timers keep running on every screen (a periodic tick, `js/app.js:435`), and the list never needs scrolling: it pages with ‹ 1 / 2 › when more timers exist than fit (`js/views/timer_pager.js:42`; "a hand cursor cannot scroll", `js/views/variant1_view.js:306`).
 
 ### 3.6 Recovery from unrecognised and incorrectly interpreted commands (Prof. Wong comment 2)
 
@@ -338,13 +338,13 @@ Libraries: p5.js 1.11.13 and ml5.js 1.4.0 are vendored (`vendor/VERSIONS.txt`); 
 | **Hand cursor** | palm centre, mirrored once; active region x 0.15–0.85, y 0.15–0.75 of the camera image; EMA α = 0.35 | point | `js/gesture_core.js:173`, `js/gesture_core.js:35`, `js/gesture_core.js:34` |
 | **Hover & Dwell** (replaces closed-fist grab) | cursor rests on a target 0.8 s (Ingredients hot zone 0.6 s) with a filling orange ring + Midas-touch lock guard; paused while swiping or pinching | select hands-free | `js/gesture_core.js:285`, `js/pointer.js:122` |
 | **Swipe left / right** | palm moves > 0.18 of the width within 420 ms from the window extremum (absorbing natural wind-up), mostly horizontal (`|dx| > 1.5 |dy|`); 900 ms cooldown; closed fist guarded (`< 0.78`) | next / previous step; right on Overview = Home | `js/gesture_core.js:43`–`js/gesture_core.js:46`, `js/gesture_core.js:39`, `js/gesture_core.js:227` |
-| **Pinch-and-move** | thumb and index tips together (< 0.45 palm size) for 90 ms while other fingers stay open (handles frontal 2D foreshortening), then move hand up/down 4.5 % of image height per step (green lock ring) | text bigger / smaller (Focus) | `js/gesture_core.js:49`, `js/gesture_core.js:52`, `js/gesture_core.js:255`, `js/app.js:279` |
+| **Pinch-and-move** | thumb and index tips together (< 0.45 palm size) for 90 ms while other fingers stay open (handles frontal 2D foreshortening), then move hand up/down 4.5 % of image height per step (green lock ring) | text bigger / smaller (Focus) | `js/gesture_core.js:49`, `js/gesture_core.js:52`, `js/gesture_core.js:255`, `js/app.js:283` |
 
 One hand is tracked (`maxHands: 1`, `js/gesture_engine.js:224`). Dwell, swipe and pinch exclude each other, and a closed fist is explicitly ignored as a guard so casual hand movements while holding utensils never misfire.
 
 ### 5.3 Voice grammar (Web Speech API, en-US, continuous, auto-restart)
 
-The recogniser runs continuously with interim results (`js/voice_engine.js:64`, `js/voice_engine.js:65`) and restarts itself 300 ms after the browser stops it (`js/voice_engine.js:14`, `js/voice_engine.js:106`). Each final transcript is parsed with the current screen as context, so the same word can mean the right thing on each screen.
+The recogniser runs continuously with interim results (`js/voice_engine.js:132`, `js/voice_engine.js:133`) and restarts itself 300 ms after the browser stops it (`js/voice_engine.js:14`, `js/voice_engine.js:197`). Each final transcript is parsed with the current screen as context, so the same word can mean the right thing on each screen.
 
 | Intent | Example phrases (others accepted) | Action | Source |
 |---|---|---|---|
@@ -358,7 +358,7 @@ The recogniser runs continuously with interim results (`js/voice_engine.js:64`, 
 | Overview | "Save", "Start cooking", "Go home" | SAVE / START_COOKING / GO_HOME | `js/voice_parser.js:308`, `js/voice_parser.js:310`, `js/voice_parser.js:515` |
 | Recovery | "Undo", "Cancel that", "Wrong command" · "Confirm", "Yes" · "No", "Keep timers" · "first", "second" | UNDO · CONFIRM_RECOVERY · DISMISS_RECOVERY | `js/voice_parser.js:394`, `js/voice_parser.js:379`, `js/voice_parser.js:381`, `js/voice_parser.js:385` |
 
-Output modalities: steps, ingredients, timer status and questions are read aloud by a four-tier text-to-speech pipeline (`js/voice_engine.js:240`): (0) a pre-synthesised static neural voice pack (`assets/tts/manifest.json`, generated by `tools/build_tts_pack.py` with `en-US-EmmaMultilingualNeural` for English and `zh-HK-HiuGaaiNeural` for Hong Kong Cantonese) played directly via `<audio>` with native `playbackRate` for instant zero-latency playback both locally and on GitHub Pages; (1–2) `tools/demo_server.py` for dynamic utterances such as live remaining-time readouts (optional Doubao-Seed-TTS-3.0 when configured in `.env`, or `edge-tts` neural voices cached as MP3 on disk); (3) the browser's SpeechSynthesis with the most natural installed voice, ranking "Online (Natural)" and Google voices above robotic local ones (`js/voice_engine.js:200`), whenever an asset or request fails. Each new utterance invalidates the previous one (`js/voice_engine.js:507`), so a quick "Next step" never overlaps two voices. Web Audio earcons confirm, warn, navigate and alarm, all within 260–660 Hz (`js/audio_feedback.js:16`, `js/audio_feedback.js:17`).
+Output modalities: steps, ingredients, timer status and questions are read aloud by a four-tier text-to-speech pipeline (`js/voice_engine.js:334`): (0) a pre-synthesised static neural voice pack (`assets/tts/manifest.json`, generated by `tools/build_tts_pack.py` with `en-US-EmmaMultilingualNeural` for English and `zh-HK-HiuGaaiNeural` for Hong Kong Cantonese) played directly via `<audio>` with native `playbackRate` for instant zero-latency playback both locally and on GitHub Pages; (1–2) `tools/demo_server.py` for dynamic utterances such as live remaining-time readouts (optional Doubao-Seed-TTS-3.0 when configured in `.env`, or `edge-tts` neural voices cached as MP3 on disk); (3) the browser's SpeechSynthesis with the most natural installed voice, ranking "Online (Natural)" and Google voices above robotic local ones (`js/voice_engine.js:294`), whenever an asset or request fails. Each new utterance invalidates the previous one (`js/voice_engine.js:601`), so a quick "Next step" never overlaps two voices. Web Audio earcons confirm, warn, navigate and alarm, all within 260–660 Hz (`js/audio_feedback.js:16`, `js/audio_feedback.js:17`).
 
 ### 5.4 Three-layer recovery (summary)
 
@@ -481,12 +481,12 @@ Each row was checked by `tools/verify_docs.py`: the file exists, the line exists
 | `js/voice_parser.js:453` | `add('Check timer'` | suggestion 2 |
 | `js/voice_parser.js:454` | `Add 1 minute` | suggestion 3 |
 | `js/voice_engine.js:14` | `RESTART_DELAY_MS = 300` | auto-restart delay |
-| `js/voice_engine.js:64` | `r.continuous = true` | continuous recognition |
-| `js/voice_engine.js:65` | `r.interimResults = true` | interim results |
-| `js/voice_engine.js:106` | `safeStart()` | auto-restart |
-| `js/voice_engine.js:200` | `export function rankVoice` | natural-voice ranking (tier 3) |
-| `js/voice_engine.js:240` | `export function createTTS` | TTS (4 tiers: static pack + server + browser) |
-| `js/voice_engine.js:507` | `generation += 1` | newest utterance wins |
+| `js/voice_engine.js:132` | `r.continuous = true` | continuous recognition |
+| `js/voice_engine.js:133` | `r.interimResults = true` | interim results |
+| `js/voice_engine.js:197` | `safeStart()` | auto-restart |
+| `js/voice_engine.js:294` | `export function rankVoice` | natural-voice ranking (tier 3) |
+| `js/voice_engine.js:334` | `export function createTTS` | TTS (4 tiers: static pack + server + browser) |
+| `js/voice_engine.js:601` | `generation += 1` | newest utterance wins |
 | `js/audio_feedback.js:4` | `older adults lose high-frequency hearing first` | earcon rationale |
 | `js/audio_feedback.js:16` | `FREQ_MIN = 260` | earcon floor |
 | `js/audio_feedback.js:17` | `FREQ_MAX = 660` | earcon ceiling |
@@ -512,10 +512,10 @@ Each row was checked by `tools/verify_docs.py`: the file exists, the line exists
 | `js/state.js:103` | `stepSpeech(recipe, index)` | new step is read aloud |
 | `js/pointer.js:122` | `Number(el.dataset.dwell) \|\| 800` | per-target dwell |
 | `js/app.js:30` | `FEEDBACK_WINDOW_MS = 5000` | 5 s Undo window |
-| `js/app.js:277` | `dispatch({ type: 'SWIPE', dir: ev.dir }, source)` | swipe |
-| `js/app.js:279` | `'FONT_UP' : 'FONT_DOWN'` | pinch → text size |
-| `js/app.js:305` | `screenEl.addEventListener('click'` | mouse / touch |
-| `js/app.js:430` | `dispatch({ type: 'TIMER_TICK' }` | timer tick |
+| `js/app.js:281` | `dispatch({ type: 'SWIPE', dir: ev.dir }, source)` | swipe |
+| `js/app.js:283` | `'FONT_UP' : 'FONT_DOWN'` | pinch → text size |
+| `js/app.js:309` | `screenEl.addEventListener('click'` | mouse / touch |
+| `js/app.js:435` | `dispatch({ type: 'TIMER_TICK' }` | timer tick |
 | `js/demo_controls.js:228` | `case 'd': toggle()` | key D |
 | `js/demo_controls.js:229` | `case 'c': toggleClean()` | key C |
 | `js/demo_controls.js:231` | `case 'ArrowRight': sim('swipe-left')` | → key |

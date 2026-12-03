@@ -21,7 +21,7 @@ Status: **Done** = in V4 code and in the documents · **Doc** = documentation on
 | # | Requirement (Canvas wording) | Status | Evidence | Report / video |
 |---|---|---|---|---|
 | C1 | 1. A detailed analysis of the user community of your interface | Doc | personas, Shneiderman's three user types, diversity, environment | §1 |
-| C2 | 2. Description of the final structure … and the relationships between the individual interface screens | Done | `js/state.js:13`, `js/state.js:247`, `js/app.js:305` | §2 · video 0:15–0:42 |
+| C2 | 2. Description of the final structure … and the relationships between the individual interface screens | Done | `js/state.js:13`, `js/state.js:247`, `js/app.js:309` | §2 · video 0:15–0:42 |
 | C3 | 3. Presentation of the layout of the important interface screens … in the form of screenshots | Done | 12 screenshots `01_home` … `12_focus_closure` (`01`, `02`, `03`, `11` re-captured at V6 with dish photos, `js/views/variant1_view.js:32`) | §3 · video 0:15–3:19, 4:21–4:40 |
 | C4 | 4. A detailed justification of your design based on the theories, principles and guidelines | Doc | 13 subsections with lecture file + page | §4 · video 3:21–3:58 |
 | C5 | 5. Description of the alternative modality of interaction that you have implemented | Done | gesture + voice tables with thresholds | §5 · video 3:59–4:19 |
@@ -62,7 +62,7 @@ Status: **Done** = in V4 code and in the documents · **Doc** = documentation on
 |---|---|---|---|
 | O1 | Real webcam: cursor, 0.6 s and 0.8 s dwell, swipe, pinch-and-move on the V8 build (closed-fist grab retired) | group (recording PC) | **Check** — dwell/swipe/pinch calibrated on real hardware in V7/V8 |
 | O2 | Real microphone in a noisy room; TTS audible; earcons audible | group | **Check** — V10 neural voices (edge-tts EN + Cantonese) verified by automated tests and headless Chrome, not yet by ear |
-| O7 | V10/V11 static neural voice pack & server fallback (`js/voice_engine.js:240`, `tools/demo_server.py`; report §4.14, §5.3) | Group 1 | **Pass** — pre-synthesised `assets/tts/` pack (en-US Emma + zh-HK HiuGaai) verified instant locally and on static hosting; optional Doubao-Seed-TTS-3.0 endpoint also verified HTTP 200 |
+| O7 | V10/V11 static neural voice pack & server fallback (`js/voice_engine.js:334`, `tools/demo_server.py`; report §4.14, §5.3) | Group 1 | **Pass** — pre-synthesised `assets/tts/` pack (en-US Emma + zh-HK HiuGaai) verified instant locally and on static hosting; optional Doubao-Seed-TTS-3.0 endpoint also verified HTTP 200 |
 | O3 | Tutorial session on the cover | group | **TODO** |
 | O4 | §7 final-stage contributions | group | **TODO** |
 | O5 | Export .mp4 ≤ 5:00 with English captions (burnt-in or caption track) | group | **TODO** |

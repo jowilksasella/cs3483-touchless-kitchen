@@ -12,7 +12,54 @@ import { parseCommand } from './voice_parser.js';
 export const VOICE_STATUSES = Object.freeze(['unsupported', 'idle', 'listening', 'error', 'denied']);
 
 const RESTART_DELAY_MS = 300;
+const BARGE_RESTART_MS = 80; // quick silent mic flush after interim barge-in
+const INTERIM_STABLE_MS = 180; // stability debounce for unambiguous quiet-room commands
+const RECENT_SPEECH_MS = 1800; // echo-tail recovery window after TTS finishes
 const MAX_SOFT_ERRORS = 3; // consecutive unknown errors before auto-restart gives up
+
+const normSpeech = (s) => String(s ?? '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+const BARGE_TAIL_RE = /(?:^|\s)(stop reading|stop talking|stop speaking|stop it|stop|pause reading|pause|mute|unmute|next step|previous step|go back|repeat|exit cooking|back to overview|exit)$/;
+const FAST_EXACT_RE = /^(?:next step|previous step|go back|start cooking|repeat|stop reading|exit cooking|back to overview|undo)$/;
+const COMPOUND_STOP_RE = /^(?:stop|pause)\s+(.+)$/;
+
+/**
+ * Pure: detect an unambiguous voice command from a live interim transcript.
+ * - While TTS is speaking (barge-in): matches even at the tail of speaker-echo text
+ *   (none of the 56 recipe steps contain these words), so saying "stop" cuts audio in ~0.2 s.
+ * - While silent: matches only complete non-prefix commands (fired after a short debounce).
+ */
+export function extractBargeIn(interim, ctx = {}) {
+  const norm = normSpeech(interim);
+  if (!norm) return null;
+  if (ctx?.ttsStatus === 'speaking') {
+    const m = BARGE_TAIL_RE.exec(norm);
+    return m ? m[1] : null;
+  }
+  return FAST_EXACT_RE.test(norm) ? norm : null;
+}
+
+/**
+ * Pure: parse a final transcript, recovering rapid "stop next step" mashups or
+ * speaker-echo prefixes when TTS is speaking (or just finished within RECENT_SPEECH_MS).
+ */
+export function recoverSpokenCommand(text, ctx = {}, { recentlySpoke = false } = {}) {
+  const action = parseCommand(text, ctx);
+  if (action.type !== 'UNRECOGNISED') return { action, text };
+  const norm = normSpeech(text);
+  const comp = COMPOUND_STOP_RE.exec(norm);
+  if (comp) {
+    const next = parseCommand(comp[1], ctx);
+    if (next.type !== 'UNRECOGNISED') return { action: next, text: comp[1] };
+  }
+  if (ctx?.ttsStatus === 'speaking' || recentlySpoke) {
+    const tail = extractBargeIn(norm, { ...ctx, ttsStatus: 'speaking' });
+    if (tail) {
+      const recovered = parseCommand(tail, ctx);
+      if (recovered.type !== 'UNRECOGNISED') return { action: recovered, text: tail };
+    }
+  }
+  return { action, text };
+}
 
 const ERROR_MESSAGES = {
   network: 'Speech service unreachable (network/VPN) — use the simulated voice bar',
@@ -26,16 +73,22 @@ const ERROR_MESSAGES = {
 /**
  * @param {{onInterim?:(t:string)=>void, onFinal?:(t:string)=>void,
  *          onCommand?:(action:object)=>void, onStatus?:(status:string, message?:string)=>void,
- *          getContext?:()=>object, lang?:string}} cb
+ *          getContext?:()=>object, lang?:string, RecCtor?:Function|null}} cb
  */
-export function createVoiceEngine({ onInterim, onFinal, onCommand, onStatus, getContext, lang = 'en-US' } = {}) {
-  const Ctor = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null;
+export function createVoiceEngine({ onInterim, onFinal, onCommand, onStatus, getContext, lang = 'en-US', RecCtor } = {}) {
+  const Ctor = RecCtor !== undefined
+    ? RecCtor
+    : (typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : null);
   const isSupported = Boolean(Ctor);
   let status = isSupported ? 'idle' : 'unsupported';
   let message = isSupported ? '' : 'Voice recognition is not supported in this browser — use Chrome or the simulated voice bar';
   let enabled = false;
   let running = false;
   let restartTimer = null;
+  let interimTimer = null;
+  let fastRestart = false;
+  let bargeInUntil = 0;
+  let lastSpokeAt = 0;
   let softErrors = 0;
   let rec = null;
 
@@ -45,17 +98,32 @@ export function createVoiceEngine({ onInterim, onFinal, onCommand, onStatus, get
     try { onStatus?.(s, msg); } catch (e) { console.error(e); }
   };
 
+  function noteSpeaking() { lastSpokeAt = Date.now(); }
+
   /** Same path for real recognition and the simulated voice bar. */
   function submit(transcript) {
-    const text = String(transcript ?? '').trim();
-    if (!text) return null;
-    try { onFinal?.(text); } catch (e) { console.error(e); }
+    const raw = String(transcript ?? '').trim();
+    if (!raw) return null;
+    clearTimeout(interimTimer);
     let ctx = {};
     try { ctx = getContext?.() ?? {}; } catch (e) { console.error(e); }
-    const action = parseCommand(text, ctx);
+    if (ctx.ttsStatus === 'speaking') lastSpokeAt = Date.now();
+    const recentlySpoke = (Date.now() - lastSpokeAt) < RECENT_SPEECH_MS;
+    const { action, text } = recoverSpokenCommand(raw, ctx, { recentlySpoke });
+    try { onFinal?.(text); } catch (e) { console.error(e); }
     if (action.type === 'TIMER_ADD' && !Number.isFinite(action.now)) action.now = Date.now();
     try { onCommand?.(action); } catch (e) { console.error(e); }
     return action;
+  }
+
+  function flushWithFastCommand(cmd) {
+    clearTimeout(interimTimer);
+    bargeInUntil = Date.now() + 350;
+    fastRestart = true;
+    submit(cmd);
+    if (rec && running) {
+      try { rec.abort ? rec.abort() : rec.stop(); } catch { /* already stopping */ }
+    }
   }
 
   function build() {
@@ -68,18 +136,38 @@ export function createVoiceEngine({ onInterim, onFinal, onCommand, onStatus, get
     r.onstart = () => {
       running = true;
       softErrors = 0;
-      setStatus('listening');
+      if (status !== 'listening') setStatus('listening');
     };
     r.onresult = (ev) => {
+      if (Date.now() < bargeInUntil) return;
       let interim = '';
       for (let i = ev.resultIndex; i < ev.results.length; i++) {
         const res = ev.results[i];
         const text = res[0]?.transcript ?? '';
-        if (res.isFinal) submit(text);
-        else interim += text;
+        if (res.isFinal) {
+          clearTimeout(interimTimer);
+          submit(text);
+        } else {
+          interim += text;
+        }
       }
-      if (interim) {
-        try { onInterim?.(interim.trim()); } catch (e) { console.error(e); }
+      const cleanInterim = interim.trim();
+      if (!cleanInterim) return;
+      try { onInterim?.(cleanInterim); } catch (e) { console.error(e); }
+      let ctx = {};
+      try { ctx = getContext?.() ?? {}; } catch (e) { console.error(e); }
+      if (ctx.ttsStatus === 'speaking') {
+        lastSpokeAt = Date.now();
+        const hit = extractBargeIn(cleanInterim, ctx);
+        if (hit) { flushWithFastCommand(hit); return; }
+      } else {
+        const fast = extractBargeIn(cleanInterim, ctx);
+        clearTimeout(interimTimer);
+        if (fast) {
+          interimTimer = setTimeout(() => {
+            if (enabled && running && Date.now() >= bargeInUntil) flushWithFastCommand(fast);
+          }, INTERIM_STABLE_MS);
+        }
       }
     };
     r.onerror = (ev) => {
@@ -101,9 +189,12 @@ export function createVoiceEngine({ onInterim, onFinal, onCommand, onStatus, get
     };
     r.onend = () => {
       running = false;
+      clearTimeout(interimTimer);
       if (enabled) {
+        const delay = fastRestart ? BARGE_RESTART_MS : RESTART_DELAY_MS;
+        fastRestart = false;
         clearTimeout(restartTimer);
-        restartTimer = setTimeout(() => { if (enabled) safeStart(); }, RESTART_DELAY_MS);
+        restartTimer = setTimeout(() => { if (enabled) safeStart(); }, delay);
       } else if (status === 'listening') {
         setStatus('idle');
       }
@@ -137,7 +228,9 @@ export function createVoiceEngine({ onInterim, onFinal, onCommand, onStatus, get
 
   function stop() {
     enabled = false;
+    fastRestart = false;
     clearTimeout(restartTimer);
+    clearTimeout(interimTimer);
     if (rec && running) {
       try { rec.stop(); } catch { /* not running */ }
     }
@@ -148,6 +241,7 @@ export function createVoiceEngine({ onInterim, onFinal, onCommand, onStatus, get
     start,
     stop,
     submit,
+    noteSpeaking,
     isSupported,
     get status() { return status; },
     get message() { return message; },
