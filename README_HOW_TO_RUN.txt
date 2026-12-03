@@ -28,14 +28,18 @@ A. Recommended: run it locally with Start_Demo.bat (webcam + microphone)
    - Arrow keys = swipe, Enter = select hovered, +/- = text size, V = voice on/off.
    - No webcam or mic? Use [D]; the mouse and touch also work.
 
-B. Secondary option: GitHub Pages (no download)
+B. Quick online test: GitHub Pages (no download needed)
    https://jowilksasella.github.io/cs3483-touchless-kitchen/
    Open in desktop Chrome (HTTPS, so camera and mic also work). Same app, same keys.
-   (Pages has no TTS server, so steps are read with the browser's own voice - tier 3 below.)
+   Natural English (Emma) and Hong Kong Cantonese (HiuGaai) voices play instantly from the
+   built-in static voice pack (assets/tts/) with zero setup; dynamic timer readouts use tier 3.
 
-C. Natural reading voices (3 tiers, chosen automatically)
-   1. Doubao-Seed-TTS-3.0 (Volcengine) - only if you add an API key (see below).
-   2. edge-tts Microsoft neural voices (Ava / HiuMaan) - needs internet + "pip install edge-tts".
+C. Natural reading voices (4 tiers, chosen automatically)
+   0. Built-in pre-synthesised static voice pack (assets/tts/manifest.json: en-US Emma /
+      zh-HK HiuGaai, 338 clips) - instant zero-latency playback locally AND on GitHub Pages.
+   1. Doubao-Seed-TTS-3.0 (Volcengine, optional) - for dynamic utterances when VOLC_API_KEY
+      is set in .env and TTS_PROVIDER=auto/doubao.
+   2. edge-tts Microsoft neural voices (Emma / HiuGaai) - for dynamic utterances via demo_server.py.
    3. The browser's own voice (most natural installed voice; Google / "Online (Natural)" preferred).
    If a tier fails, the next one reads that step. Press [D] > Status to see "backend".
    Add a Doubao key (optional): copy .env.example to .env in this folder, paste the key after
@@ -64,14 +68,17 @@ A. 建議：用 Start_Demo.bat 在本機執行（可用網絡攝影機 + 咪高�
    - 方向鍵 = 揮手，Enter = 選擇游標目標，+/- = 字體大小，V = 開關語音。
    - 沒有鏡頭或咪高峰？用 [D] 模擬面板；滑鼠及觸控亦可操作。
 
-B. 次選：GitHub Pages（毋須下載）
+B. 快速網上試用：GitHub Pages（毋須下載）
    https://jowilksasella.github.io/cs3483-touchless-kitchen/
    用桌面版 Chrome 打開（HTTPS，鏡頭及咪高峰同樣可用）；功能與按鍵相同。
-   （Pages 沒有 TTS 伺服器，步驟會以瀏覽器內置語音朗讀，即下面第 3 層。）
+   已內建 338 條預合成靜態語音包（英文 Emma／香港粵語曉佳 HiuGaai，assets/tts/），
+   打開即刻零延遲秒播自然女聲，無須安裝任何程式。
 
-C. 自然朗讀語音（三層，自動選擇）
-   1. 豆包 Doubao-Seed-TTS-3.0（火山引擎）：需自行加入 API Key（見下）。
-   2. edge-tts 微軟神經語音（Ava／曉曼 HiuMaan）：需上網及 "pip install edge-tts"。
+C. 自然朗讀語音（四層，自動選擇）
+   0. 內建預合成靜態語音包（assets/tts/manifest.json：英文 Emma／香港粵語曉佳 HiuGaai）——
+      本機及 GitHub Pages 均即時秒播，並以瀏覽器原生倍速調速。
+   1. 豆包 Doubao-Seed-TTS-3.0（火山引擎，可選）：於 .env 填入 API Key 並設 TTS_PROVIDER=auto 時供動態語句使用。
+   2. edge-tts 微軟神經語音（Emma／曉佳 HiuGaai）：經 demo_server.py 供動態倒數報時使用。
    3. 瀏覽器內置語音（自動選最自然的；優先 Google／"Online (Natural)" 語音）。
    某一層失敗時，由下一層朗讀該步驟。按 [D] > Status 可見 "backend"。
    加入豆包 Key（可選）：把 .env.example 複製為本資料夾內的 .env，在 VOLC_API_KEY= 後貼上

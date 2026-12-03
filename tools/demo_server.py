@@ -55,8 +55,8 @@ DEFAULTS = {
     'DOUBAO_VOICE_EN': 'multi_female_lisa_v3_uranus_bigtts',                     # Lisa 3.0 (US English)
     'DOUBAO_VOICE_YUE': 'multi_female_cantonesefemalevoicedb_4_v3_uranus_bigtts',  # Cantonese Xiaojie 3.0
     'DOUBAO_MODEL_ID': 'doubao-seed-tts-3.0',
-    'EDGE_VOICE_EN': 'en-US-AvaMultilingualNeural',
-    'EDGE_VOICE_YUE': 'zh-HK-HiuMaanNeural',
+    'EDGE_VOICE_EN': 'en-US-EmmaMultilingualNeural',
+    'EDGE_VOICE_YUE': 'zh-HK-HiuGaaiNeural',
     'TTS_PROVIDER': 'auto',
 }
 
@@ -375,6 +375,9 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
         if self.path.startswith('/api/'):
             self.send_header('Cache-Control', 'no-store')
+        elif self.path.startswith('/assets/tts/') and self.path.split('?', 1)[0].endswith('.mp3'):
+            self.send_header('Cache-Control', 'public, max-age=86400')
+            self.send_header('X-Kitchen-TTS', '1')
         else:
             self.send_header('Cache-Control', 'no-cache')
             self.send_header('X-Kitchen-TTS', '1')  # lets js/voice_engine.js detect this server without a 404

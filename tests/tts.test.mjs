@@ -173,3 +173,92 @@ test('createTTS without any browser API stays inert (Node default)', async () =>
   assert.equal(tts.speak('x'), false);
   assert.equal(tts.backend, 'idle');
 });
+
+test('V11 static voice pack: instant playback with playbackRate, no POST /api/tts, works without server, dynamic falls through', async () => {
+  FakeAudio.all = [];
+  const srv = fakeServer({ head: false });
+  const packManifest = {
+    version: 1,
+    provider: 'edge',
+    voices: { en: 'en-US-EmmaMultilingualNeural', yue: 'zh-HK-HiuGaaiNeural' },
+    clips: {
+      'en|Step 1 of 8. Beat the eggs.': 'assets/tts/en/abc123.mp3',
+      'yue|第 1 步，共 8 步。打蛋。': 'assets/tts/yue/def456.mp3',
+    },
+  };
+  const fetchImpl = (url, opts = {}) => {
+    if (String(url).endsWith('manifest.json')) {
+      return Promise.resolve(Response.json(packManifest));
+    }
+    return srv.fetchImpl(url, opts);
+  };
+  const sp = fakeSynth();
+  const tts = createTTS({
+    fetchImpl,
+    AudioCtor: FakeAudio,
+    synth: sp.synth,
+    Utter: sp.Utter,
+    probeUrl: '/index.html',
+    manifestUrl: 'assets/tts/manifest.json',
+  });
+  assert.equal(await tts.ready, true);
+  assert.equal(tts.backend, 'pack');
+  assert.equal(tts.hasChinese(), true, 'Cantonese available via static pack even without demo_server');
+  assert.equal(tts.voiceName, 'en-US-EmmaMultilingualNeural');
+  assert.equal(tts.zhVoiceName, 'zh-HK-HiuGaaiNeural');
+
+  // Instant playback at 1.15x via native playbackRate (zero POST /api/tts calls)
+  tts.setRate(1.15);
+  assert.equal(tts.speak('Step 1 of 8. Beat the eggs.'), true);
+  await flush();
+  assert.equal(FakeAudio.all.length, 1);
+  assert.equal(FakeAudio.all[0].src, 'assets/tts/en/abc123.mp3');
+  assert.equal(FakeAudio.all[0].playbackRate, 1.15);
+  assert.equal(srv.pending.length, 0);
+
+  // Live speed update applies directly to active pack audio
+  tts.setRate(0.9);
+  assert.equal(FakeAudio.all[0].playbackRate, 0.9);
+
+  // Cantonese static clip plays instantly too
+  assert.equal(tts.speak('第 1 步，共 8 步。打蛋。', { zh: true }), true);
+  await flush();
+  assert.equal(FakeAudio.all.length, 2);
+  assert.equal(FakeAudio.all[1].src, 'assets/tts/yue/def456.mp3');
+
+  // Dynamic utterance not in manifest falls back to SpeechSynthesis when server absent
+  tts.speak('2 minutes 14 seconds left on Step 3.');
+  assert.equal(sp.spoken.length, 1);
+  assert.equal(sp.spoken[0].text, '2 minutes 14 seconds left on Step 3.');
+});
+
+test('V11 slow-network race: speak() called before manifest.json resolves still plays static pack once loaded', async () => {
+  FakeAudio.all = [];
+  const d = deferred();
+  const sp = fakeSynth();
+  const fetchImpl = (url) => {
+    if (String(url).endsWith('manifest.json')) return d.p;
+    return Promise.resolve(new Response(null, { status: 200 }));
+  };
+  const tts = createTTS({
+    fetchImpl,
+    AudioCtor: FakeAudio,
+    synth: sp.synth,
+    Utter: sp.Utter,
+    probeUrl: '/index.html',
+    manifestUrl: 'assets/tts/manifest.json',
+  });
+  assert.equal(tts.hasChinese(), true, 'hasChinese stays optimistic while manifest is in flight');
+  assert.equal(tts.speak('第 1 步，共 8 步。打蛋。', { zh: true }), true);
+  assert.equal(sp.spoken.length, 0, 'does not prematurely fall back to robotic browser voice');
+  d.resolve(Response.json({
+    version: 1,
+    provider: 'edge',
+    voices: { en: 'en-US-EmmaMultilingualNeural', yue: 'zh-HK-HiuGaaiNeural' },
+    clips: { 'yue|第 1 步，共 8 步。打蛋。': 'assets/tts/yue/def456.mp3' },
+  }));
+  await flush(); await flush();
+  assert.equal(FakeAudio.all.length, 1);
+  assert.equal(FakeAudio.all[0].src, 'assets/tts/yue/def456.mp3');
+  assert.equal(sp.spoken.length, 0);
+});

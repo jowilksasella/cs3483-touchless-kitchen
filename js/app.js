@@ -418,6 +418,9 @@ function setLanguage(l) {
   applyStatic();
   demo?.relabel?.();
   mountView(); // fresh view + toggle + URL + title
+  tts.cancel();
+  const st = store.getState();
+  if (st.screen === SCREENS.FOCUS && st.tts.status !== 'muted') dispatch({ type: 'TTS_REPEAT' }, 'touch');
   updateChips();
   note('lang', getLang());
 }

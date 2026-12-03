@@ -157,12 +157,14 @@ export function createVoiceEngine({ onInterim, onFinal, onCommand, onStatus, get
 
 // ------------------------------------------------------------------ text to speech
 //
-// V10: createTTS() speaks through three tiers.
-//   1-2. tools/demo_server.py: POST /api/tts -> MP3 (Doubao-Seed-TTS-3.0 when a key is configured,
-//        otherwise edge-tts neural voices). Detected without any 404: the page's own HEAD response
-//        must carry X-Kitchen-TTS, so GitHub Pages / `python -m http.server` silently skip it.
+// V10/V11: createTTS() speaks through four tiers.
+//   0.   Pre-synthesized static neural voice pack (assets/tts/manifest.json + *.mp3):
+//        instant zero-latency playback locally and on GitHub Pages with native audio.playbackRate.
+//   1-2. tools/demo_server.py: POST /api/tts -> MP3 (dynamic utterances such as live timer
+//        countdowns; Doubao-Seed-TTS-3.0 when configured, otherwise edge-tts neural voices).
+//        Detected without any 404: the page's own HEAD response must carry X-Kitchen-TTS.
 //   3.   the browser's SpeechSynthesis with the most natural installed voice (rankVoice / pickVoice).
-// A remote failure (503, network, decode error) falls back to tier 3 for that utterance.
+// Any higher-tier failure falls back seamlessly to the next tier for that utterance.
 
 const MAX_CHUNK = 180; // Chrome may cut off long utterances (~15 s); speak sentence chunks.
 
@@ -183,7 +185,7 @@ export function splitForSpeech(text) {
   return out;
 }
 
-export const TTS_BACKENDS = Object.freeze(['doubao', 'edge', 'browser', 'idle']);
+export const TTS_BACKENDS = Object.freeze(['pack', 'doubao', 'edge', 'browser', 'idle']);
 const PROBE_TIMEOUT_MS = 1500;
 const REMOTE_TIMEOUT_MS = 20000;
 const REMOTE_MAX_TEXT = 1000; // server limit
@@ -232,10 +234,10 @@ export function pickVoice(voices, kind = 'en') {
 /**
  * @param {{onStatus?:(status:'speaking'|'paused'|'idle'|'muted')=>void, lang?:string,
  *          fetchImpl?:Function|null, AudioCtor?:Function|null, synth?:object|null, Utter?:Function|null,
- *          probeUrl?:string|null, apiBase?:string}} opts
- * The last six are test seams; they default to the browser globals (probeUrl = this page).
+ *          probeUrl?:string|null, manifestUrl?:string|null, apiBase?:string}} opts
+ * The last seven are test seams; they default to the browser globals (probeUrl = this page).
  */
-export function createTTS({ onStatus, lang = 'en-US', fetchImpl, AudioCtor, synth: synthOpt, Utter: UtterOpt, probeUrl, apiBase = '' } = {}) {
+export function createTTS({ onStatus, lang = 'en-US', fetchImpl, AudioCtor, synth: synthOpt, Utter: UtterOpt, probeUrl, manifestUrl, apiBase = '' } = {}) {
   const win = typeof window !== 'undefined' ? window : null;
   const synth = synthOpt !== undefined ? synthOpt : (win?.speechSynthesis ?? null);
   const Utter = UtterOpt !== undefined ? UtterOpt : (win?.SpeechSynthesisUtterance ?? null);
@@ -249,7 +251,8 @@ export function createTTS({ onStatus, lang = 'en-US', fetchImpl, AudioCtor, synt
   let zhVoice = null; // best zh-HK > zh-TW > zh-CN voice (null = none installed → caller falls back to English)
   let generation = 0; // invalidates callbacks of cancelled / superseded utterances
   let backend = 'idle';
-  let current = null; // { gen, mode: 'remote'|'browser', audio, abort, paused, fail }
+  let current = null; // { gen, mode: 'pack'|'remote'|'browser', audio, abort, paused, fail }
+  const pack = { available: false, clips: null, hasYue: false, voices: { en: null, yue: null } };
   const remote = { available: false, provider: null, voices: { en: null, yue: null } };
   const blobs = new Map(); // LRU of synthesized clips: key -> { url, provider }
 
@@ -271,8 +274,34 @@ export function createTTS({ onStatus, lang = 'en-US', fetchImpl, AudioCtor, synt
     try { synth.addEventListener?.('voiceschanged', pickVoices); } catch { /* old browsers */ }
   }
 
-  // ---- demo-server probe (non-blocking; never logs an error when the server is absent)
-  async function probe() {
+  // ---- tier 0 (pre-synthesized static voice pack) + tiers 1-2 (demo server) probe
+  let packPending = false;
+  async function probePack() {
+    let url = manifestUrl;
+    if (url === undefined) {
+      const loc = win?.location;
+      url = loc && /^https?:$/.test(loc.protocol) ? 'assets/tts/manifest.json' : null;
+    }
+    if (!fetchFn || !AudioC || !url) return false;
+    packPending = true;
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = setTimeout(() => ctrl?.abort(), PROBE_TIMEOUT_MS);
+    try {
+      const res = await fetchFn(url, { cache: 'no-cache', signal: ctrl?.signal });
+      if (!res?.ok) return false;
+      const data = await res.json();
+      if (data?.clips && typeof data.clips === 'object' && Object.keys(data.clips).length > 0) {
+        pack.available = true;
+        pack.clips = data.clips;
+        pack.hasYue = Object.keys(data.clips).some((k) => k.startsWith('yue|'));
+        pack.voices = { en: data.voices?.en ?? null, yue: data.voices?.yue ?? null };
+      }
+    } catch { /* no static voice pack: fall through to demo server / SpeechSynthesis */ }
+    finally { packPending = false; clearTimeout(timer); }
+    return pack.available;
+  }
+
+  async function probeRemote() {
     let url = probeUrl;
     if (url === undefined) {
       const loc = win?.location;
@@ -292,13 +321,17 @@ export function createTTS({ onStatus, lang = 'en-US', fetchImpl, AudioCtor, synt
         remote.provider = st.provider;
         remote.voices = { en: st.voices?.en ?? null, yue: st.voices?.yue ?? null };
       }
-    } catch { /* no demo server (GitHub Pages, http.server, timeout): stay on SpeechSynthesis */ }
+    } catch { /* no demo server (GitHub Pages, http.server, timeout): stay on pack / SpeechSynthesis */ }
     finally { clearTimeout(timer); }
     return remote.available;
   }
-  const ready = probe().then((ok) => {
-    if (backend === 'idle') backend = ok ? remote.provider : (synthOk ? 'browser' : 'idle');
-    return ok;
+
+  const packReady = probePack();
+  const ready = Promise.all([packReady, probeRemote()]).then(([packOk, remoteOk]) => {
+    if (backend === 'idle') {
+      backend = packOk ? 'pack' : (remoteOk ? remote.provider : (synthOk ? 'browser' : 'idle'));
+    }
+    return packOk || remoteOk;
   });
 
   function remember(key, entry) {
@@ -419,41 +452,76 @@ export function createTTS({ onStatus, lang = 'en-US', fetchImpl, AudioCtor, synt
     }
   }
 
+  // ---- tier 0: pre-synthesized static voice pack (zero synthesis wait, native playbackRate)
+  function speakPack(text, zh, gen, clipUrl) {
+    const r = Math.min(2, Math.max(0.5, rate));
+    const audio = new AudioC(clipUrl);
+    try {
+      audio.playbackRate = r;
+      if ('preservesPitch' in audio) audio.preservesPitch = true;
+    } catch { /* mock Audio */ }
+    const c = { gen, mode: 'pack', audio, abort: null, paused: false, fail: () => {} };
+    current = c;
+    let failed = false;
+    c.fail = () => {
+      if (failed || gen !== generation) return;
+      failed = true;
+      current = null;
+      if (remote.available && text.length <= REMOTE_MAX_TEXT) {
+        speakRemote(text, zh, gen);
+      } else {
+        speakBrowser(text, zh, gen);
+      }
+    };
+    audio.onplaying = () => { if (gen === generation) { backend = 'pack'; report('speaking'); } };
+    audio.onended = () => { if (gen === generation) { current = null; report('idle'); } };
+    audio.onerror = () => c.fail();
+    if (!c.paused) play(c);
+  }
+
   function cancel() {
     generation += 1;
     stopCurrent();
     report(muted ? 'muted' : 'idle');
   }
 
-  /** Can Chinese be spoken? (demo server: always; browser: a zh voice is installed — re-checks once) */
+  /** Can Chinese be spoken? (static pack / demo server: always; browser: a zh voice is installed) */
   function hasChinese() {
-    if (remote.available) return true;
+    if (pack.hasYue || packPending || remote.available) return true;
     if (!synthOk) return false;
     if (!zhVoice) pickVoices();
     return Boolean(zhVoice);
   }
 
+  function dispatchSpeech(clean, zh, gen) {
+    const l = zh ? 'yue' : 'en';
+    const clipUrl = pack.clips?.[`${l}|${clean}`];
+    if (clipUrl && AudioC) { speakPack(clean, zh, gen, clipUrl); report('speaking'); return true; }
+    if (remote.available && clean.length <= REMOTE_MAX_TEXT) { speakRemote(clean, zh, gen); report('speaking'); return true; }
+    return speakBrowser(clean, zh, gen);
+  }
+
   /** speak(text) in English; speak(text, {zh:true}) in Cantonese / Chinese (caller checks hasChinese()). */
   function speak(text, { zh = false } = {}) {
-    if (!synthOk && !remote.available) return false;
+    if (!synthOk && !pack.available && !packPending && !remote.available) return false;
     generation += 1;
     const gen = generation;
     stopCurrent(); // never queue on top of an old step
     if (muted) { report('muted'); return false; }
     const clean = String(text ?? '').replace(/\s+/g, ' ').trim();
     if (!clean) { report('idle'); return false; }
-    if (remote.available && clean.length <= REMOTE_MAX_TEXT) {
-      speakRemote(clean, zh, gen);
+    if (packPending && AudioC) {
       report('speaking');
+      packReady.then(() => { if (gen === generation && !muted) dispatchSpeech(clean, zh, gen); });
       return true;
     }
-    return speakBrowser(clean, zh, gen);
+    return dispatchSpeech(clean, zh, gen);
   }
 
   function pause() {
     if (muted) return;
     const c = current;
-    if (c?.mode === 'remote') {
+    if (c?.mode === 'pack' || c?.mode === 'remote') {
       c.paused = true;
       try { c.audio?.pause(); } catch { /* ignore */ }
       report('paused');
@@ -465,7 +533,7 @@ export function createTTS({ onStatus, lang = 'en-US', fetchImpl, AudioCtor, synt
   function resume() {
     if (muted) return;
     const c = current;
-    if (c?.mode === 'remote') {
+    if (c?.mode === 'pack' || c?.mode === 'remote') {
       if (!c.paused && status !== 'paused') return;
       c.paused = false;
       if (c.audio) play(c);
@@ -477,7 +545,12 @@ export function createTTS({ onStatus, lang = 'en-US', fetchImpl, AudioCtor, synt
 
   function setRate(r) {
     const n = Number(r);
-    if (Number.isFinite(n) && n > 0.3 && n < 3) rate = n;
+    if (Number.isFinite(n) && n > 0.3 && n < 3) {
+      rate = n;
+      if (current?.mode === 'pack' && current.audio) {
+        try { current.audio.playbackRate = Math.min(2, Math.max(0.5, rate)); } catch { /* ignore */ }
+      }
+    }
   }
 
   function setMuted(b) {
@@ -488,14 +561,14 @@ export function createTTS({ onStatus, lang = 'en-US', fetchImpl, AudioCtor, synt
 
   return {
     speak, cancel, pause, resume, setRate, setMuted, hasChinese,
-    /** Promise<boolean>: resolves once the demo-server probe has finished (true = tiers 1-2 usable). */
+    /** Promise<boolean>: resolves once the static-pack and demo-server probes finish. */
     ready,
-    get isSupported() { return synthOk || remote.available; },
+    get isSupported() { return synthOk || pack.available || remote.available; },
     get status() { return status; },
     get rate() { return rate; },
-    /** 'doubao' | 'edge' | 'browser' | 'idle' (probe pending / nothing available) */
+    /** 'pack' | 'doubao' | 'edge' | 'browser' | 'idle' (probe pending / nothing available) */
     get backend() { return backend; },
-    get voiceName() { return remote.available ? remote.voices.en : (voice?.name ?? null); },
-    get zhVoiceName() { return remote.available ? remote.voices.yue : (zhVoice?.name ?? null); },
+    get voiceName() { return pack.voices.en || (remote.available ? remote.voices.en : (voice?.name ?? null)); },
+    get zhVoiceName() { return pack.voices.yue || (remote.available ? remote.voices.yue : (zhVoice?.name ?? null)); },
   };
 }

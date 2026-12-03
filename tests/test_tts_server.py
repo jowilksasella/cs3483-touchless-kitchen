@@ -145,7 +145,7 @@ class EnvLoader(unittest.TestCase):
             cfg = ds.EnvConfig(p)
             self.assertEqual(cfg.get('VOLC_API_KEY'), 'abc')
             self.assertEqual(cfg.get('TTS_PROVIDER'), 'edge')
-            self.assertEqual(cfg.get('EDGE_VOICE_EN'), 'en-US-AvaMultilingualNeural')  # empty -> default
+            self.assertEqual(cfg.get('EDGE_VOICE_EN'), 'en-US-EmmaMultilingualNeural')  # empty -> default
             with open(p, 'w', encoding='utf-8') as f:
                 f.write('VOLC_API_KEY=def\n')
             st = os.stat(p)

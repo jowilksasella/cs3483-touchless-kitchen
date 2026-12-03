@@ -75,10 +75,10 @@ export function initDemoControls(app) {
     </div>
     <div class="dc-body" data-pane="walk" hidden>
       <div class="dc-walk">
-        <button class="dc-btn" data-walk="1"><b>${L('① Full touchless cooking flow')}</b><span>${L('Dwell a card → voice save → grab Start → swipe steps → Ingredients hot zone → voice timer → pinch text → finish → Exit')}</span></button>
+        <button class="dc-btn" data-walk="1"><b>${L('① Full touchless cooking flow')}</b><span>${L('Dwell a card → voice save → select Start → swipe steps → Ingredients hot zone → voice timer → pinch text → finish → Exit')}</span></button>
         <button class="dc-btn" data-walk="2"><b>${L('② Step-1 swipe-right boundary')}</b><span>${L('Swipe right on Step 1 stays in Focus and explains; only “Exit” leaves; on Overview swipe right = Home')}</span></button>
         <button class="dc-btn" data-walk="3"><b>${L('③ 10-second voice timer')}</b><span>${L('“Set a timer for 10 seconds” → countdown → ring + spoken alert + pulse (closed loop)')}</span></button>
-        <button class="dc-btn" data-walk="4"><b>${L('④ Error recovery: Undo, “Did you mean”, confirm')}</b><span>${L('Mis-heard “Next step” → grab Undo · unrecognised “timmy” → grab a suggestion · “Open egg” → pick one · “Cancel all timers” → confirm, then Undo')}</span></button>
+        <button class="dc-btn" data-walk="4"><b>${L('④ Error recovery: Undo, “Did you mean”, confirm')}</b><span>${L('Mis-heard “Next step” → select Undo · unrecognised “timmy” → select a suggestion · “Open egg” → pick one · “Cancel all timers” → confirm, then Undo')}</span></button>
         <button class="dc-btn" data-walk="5"><b>${L('⑤ Ingredients + timers while cooking')}</b><span>${L('Ingredients drawer → read this step aloud → “Set timer” → “Add 1 minute” → “Check timer” → timer panel: new 1 min, pause, cancel')}</span></button>
         <button class="dc-btn" data-walk="stop">${L('Stop walkthrough [Esc]')}</button>
       </div>
@@ -285,7 +285,7 @@ export function initDemoControls(app) {
       app.dispatch({ type: 'RESET' }, 'sim');
       app.dispatch({ type: 'CLOSE_INGREDIENTS' }, 'sim');
       await sleep(400);
-      step('Home. Hands are messy, so the cook points at “Fried Rice” and holds still for 0.9 s — the orange ring fills and selects (dwell).', 1, N);
+      step('Home. Hands are messy, so the cook points at “Fried Rice” and holds still for 0.8 s — the orange ring fills and selects (dwell).', 1, N);
       await pointAt('[data-gesture="OPEN_RECIPE"][data-args*="fried-rice"]', 700);
       await sleep(1300);
       check('dwell opened Fried Rice overview', st().screen === 'overview' && st().recipeId === 'fried-rice');
@@ -293,12 +293,12 @@ export function initDemoControls(app) {
       say('save this recipe');
       await sleep(1800);
       check('voice save', st().saved.includes('fried-rice'));
-      step('Point at “Start cooking” and close the hand (grab) — selects instantly, no waiting.', 3, N);
+      step('Hover “Start cooking” to select — jumps straight into Step 1.', 3, N);
       await pointAt('[data-gesture="START_COOKING"]', 600);
       await sleep(250);
       app.simulateGesture({ type: 'grab' });
       await sleep(1600);
-      check('grab started cooking at step 1', st().screen === 'focus' && st().stepIndex === 0);
+      check('select started cooking at step 1', st().screen === 'focus' && st().stepIndex === 0);
       step('Swipe left = next step (twice). The step is read aloud each time.', 4, N);
       app.simulateGesture({ type: 'swipe', dir: 'left' });
       await sleep(1400);
@@ -352,7 +352,7 @@ export function initDemoControls(app) {
       await sleep(2600);
       check('swipe right at step 1 stays in focus', st().screen === 'focus' && st().stepIndex === 0);
       check('boundary hint shown', /Already at step 1/.test(st().lastFeedback?.message ?? ''));
-      step('“Prev” stays visible but disabled (dashed). Grabbing it gives the same explanation instead of silence.', 3, N);
+      step('“Prev” stays visible but disabled (dashed). Selecting it gives the same explanation instead of silence.', 3, N);
       await pointAt('[data-gesture="PREV_STEP"]', 600);
       await sleep(200);
       app.simulateGesture({ type: 'grab' });
@@ -428,7 +428,7 @@ export function initDemoControls(app) {
       say('next step');
       await sleep(1300);
       check('mis-heard next -> step 4', st().stepIndex === 3 && st().undoEntry?.label === 'Next step');
-      step('The bottom bar offers “Undo: Next step” for 5 s. Point at it and close the hand — back to Step 3.', 2, N);
+      step('The bottom bar offers “Undo: Next step” for 5 s. Hover and hold on it (or say “Undo”) — back to Step 3.', 2, N);
       await grabOr('[data-gesture="UNDO"]:not([aria-disabled="true"])', 'undo', 'Undo');
       check('Undo restored step 3', st().screen === 'focus' && st().stepIndex === 2 && /^Undone/.test(st().lastFeedback?.message ?? ''));
       hideCursor();
@@ -438,7 +438,7 @@ export function initDemoControls(app) {
       const rec = st().recovery;
       check('unrecognised -> recovery with 2-3 suggestions', rec?.kind === 'unrecognised' && rec.options.length >= 2 && rec.options.length <= 3);
       check('suggestion 1 = Set timer for 5 minutes', rec?.options[0]?.label === 'Set timer for 5 minutes');
-      step('Grab suggestion 1 “Set timer for 5 minutes” — it runs at once, no need to repeat the command.', 4, N);
+      step('Select suggestion 1 “Set timer for 5 minutes” — it runs at once, no need to repeat the command.', 4, N);
       await grabOr(opt(0), 'first', 'suggestion 1');
       check('suggestion executed: timer added, box closed', st().timers.length === 1 && st().recovery === null);
       hideCursor();
@@ -453,13 +453,13 @@ export function initDemoControls(app) {
       if (app.screenEl.querySelector(opt(1))) {
         check('on-screen target for dish option 2', true);
         await pointAt(opt(1), 700);
-        await sleep(1400); // 0.9 s dwell
+        await sleep(1400); // 0.8 s dwell
       } else { check('on-screen target for dish option 2', false); say('second'); await sleep(1200); }
       check(`dwell on option 2 opened ${want}`, st().screen === 'overview' && st().recipeId === want && st().recovery === null);
       hideCursor();
       say('start cooking'); await sleep(600);
       say('set timer for 3 minutes'); await sleep(600);
-      step('Two timers are running. “Cancel all timers” is high-risk, so it asks first: grab “Confirm cancel”.', 6, N);
+      step('Two timers are running. “Cancel all timers” is high-risk, so it asks first: select “Confirm cancel”.', 6, N);
       say('cancel all timers');
       await sleep(1600);
       check('cancel all (2 timers) -> confirm first, nothing cancelled yet', st().recovery?.reason === 'cancel-all-timers' && st().timers.length === 2);
@@ -490,7 +490,7 @@ export function initDemoControls(app) {
       await pointAt('[data-gesture="TOGGLE_INGREDIENTS"]', 600);
       await sleep(1100);
       check('0.6 s dwell opened the ingredients drawer at step 3', st().ingredientsOpen === true && st().stepIndex === 2);
-      step('Grab “Read ingredients”: “Step 3 needs cooked rice, 2 bowls.” — no need to look at the screen.', 2, N);
+      step('Select “Read ingredients”: “Step 3 needs cooked rice, 2 bowls.” — no need to look at the screen.', 2, N);
       const t0 = Date.now();
       const readSel = '[data-gesture="READ_INGREDIENTS"]';
       if (app.screenEl.querySelector(readSel)) { await pointAt(readSel, 600); await sleep(250); app.simulateGesture({ type: 'grab' }); } else { hideCursor(); say('read ingredients'); }
@@ -511,7 +511,7 @@ export function initDemoControls(app) {
       const tz = '[data-gesture="TOGGLE_TIMER_PANEL"]';
       if (app.screenEl.querySelector(tz)) { await pointAt(tz, 600); await sleep(1400); } else { check('on-screen timer panel toggle', false); say('open timers'); await sleep(900); }
       check('timer panel open, step still shown', st().timersOpen === true && st().screen === 'focus' && st().stepIndex === 2);
-      step('In the panel: grab “+ 1 min” to add a second timer, then pause it.', 6, N);
+      step('In the panel: select “+ 1 min” to add a second timer, then pause it.', 6, N);
       const addSel = `[data-gesture="TIMER_ADD"][data-args*='"durationMs":60000,']`;
       check('on-screen “new 1 min timer” button', Boolean(app.screenEl.querySelector(addSel)));
       if (app.screenEl.querySelector(addSel)) { await pointAt(addSel, 600); await sleep(250); app.simulateGesture({ type: 'grab' }); } else { say('set timer for 1 minute'); }
@@ -523,7 +523,7 @@ export function initDemoControls(app) {
       if (app.screenEl.querySelector(pauseSel)) { await pointAt(pauseSel, 600); await sleep(250); app.simulateGesture({ type: 'grab' }); }
       await sleep(1200);
       check('that timer paused, step timer still running', st().timers.find((t) => t.id === extra?.id)?.paused === true && st().timers.find((t) => t.id === stepTimer?.id)?.paused === false);
-      step('Grab “Cancel” on the paused timer — the step timer keeps running.', 7, N);
+      step('Select “Cancel” on the paused timer — the step timer keeps running.', 7, N);
       const cancelSel = `[data-gesture="TIMER_CANCEL"][data-args*='"id":"${extra?.id}"']`;
       check('on-screen cancel for that timer', Boolean(app.screenEl.querySelector(cancelSel)));
       if (app.screenEl.querySelector(cancelSel)) { await pointAt(cancelSel, 600); await sleep(250); app.simulateGesture({ type: 'grab' }); }
